@@ -1965,3 +1965,90 @@ class NdryshimiFonditFaturatEPrishuraPowerBITest(TestCase):
         shtepite = self.client.get(reverse('powerbi_csv', args=['shtepite']) + '?celesi=' + celesi).content.decode('utf-8-sig')
         self.assertIn('Agim', shtepite)
         self.assertNotIn('999', shtepite)    # pa telefona
+
+
+class BlloqetEMyftiniseBorxhlinjteTest(TestCase):
+    """Lista e blloqeve të Myftinisë (importi, datat, lista vs aplikacioni) dhe lista Word e borxhlinjve."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+        self.sh = Shtepia.objects.create(nr_shtepise='0001', emri_kryefamiljarit='Agim', emri_prindit='Besim',
+                                         mbiemri_kryefamiljarit='Gashi', viti_fillimit_antaresise=2020)
+
+    def _excel(self, rreshtat):
+        from io import BytesIO
+        from openpyxl import Workbook
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from . import blloqet
+        wb = Workbook()
+        ws = wb.active
+        ws.append(blloqet.KOKA_EXCEL)
+        for r in rreshtat:
+            ws.append(r)
+        b = BytesIO()
+        wb.save(b)
+        return SimpleUploadedFile('blloqet.xlsx', b.getvalue())
+
+    def test_importi_dhe_lista(self):
+        from .models import BllokuFaturave
+        PagesaAntaresia.objects.create(blloku='1394', nr_fatures='046436', shtepia=self.sh, shuma_paguar=Decimal('100'),
+                                       monedha='EUR', shuma_monedhe=Decimal('100'), viti=2026, data_pageses=date(2026, 10, 23),
+                                       arktar=self.admin)
+        skedari = self._excel([
+            [2026, 1, '3297', date(2026, 1, 1), date(2026, 1, 1), 65, 63000, 3040, 4067, ''],
+            [2026, 2, '1394', date(2026, 5, 4), None, 59, 68700, 3160, 4280, ''],
+            [2026, 3, '1395', '04.05.2026', None, None, None, None, None, 'Po mbushet'],
+            [2026, 4, '9999', '31.02.2026', None, None, None, None, None, ''],     # data e gabuar → gabim
+        ])
+        r = self.client.post(reverse('blloqet') + '?viti=2026', {'veprimi': 'importo', 'skedari': skedari})
+        self.assertContains(r, 'Parapamja: 3 blloqe')
+        self.assertContains(r, 'Rreshti 5')
+        self.assertFalse(BllokuFaturave.objects.exists())     # asgjë pa konfirmim
+        self.client.post(reverse('blloqet') + '?viti=2026', {'veprimi': 'konfirmo'})
+        self.assertEqual(BllokuFaturave.objects.count(), 3)
+        from . import blloqet
+        lista, pa_regjister = blloqet.rreshtat(2026)
+        r1394 = next(x for x in lista if x['b'].blloku == '1394')
+        self.assertEqual((r1394['totali'], r1394['app_nr'], r1394['app_totali'], r1394['para_totali']),
+                         (Decimal('4280'), 1, Decimal('100'), Decimal('4180')))
+        r1395 = next(x for x in lista if x['b'].blloku == '1395')
+        self.assertEqual(r1395['burimi'], 'bosh')
+        s = blloqet.statistika(lista)
+        self.assertEqual((s['antare'], s['totali'], s['blloqe'], s['dorezuar']), (124, Decimal('8347'), 3, 1))
+        # data e dorëzimit shtohet më vonë
+        b = BllokuFaturave.objects.get(blloku='1394')
+        r = self.client.post(reverse('blloqet'), {'veprimi': 'ruaj', 'pk': b.pk, 'viti': 2026, 'nr_rendor': 2, 'blloku': '1394',
+                                                  'data_marrjes': '2026-05-04', 'data_dorezimit': '2026-11-28', 'antare': 59,
+                                                  'shuma_den': '68700', 'shuma_eur': '3160', 'totali_eur': '4280', 'shenime': ''})
+        self.assertEqual(r.status_code, 302)
+        b.refresh_from_db()
+        self.assertEqual(b.data_dorezimit, date(2026, 11, 28))
+        r = self.client.get(reverse('blloqet') + '?viti=2026')
+        self.assertContains(r, 'Totali antarësi për 2026')
+        self.assertContains(r, 'sa shtëpi e kanë paguar çdo vit')
+        for formati in ('pdf', 'excel'):
+            self.assertEqual(self.client.get(reverse('blloqet') + f'?viti=2026&eksporto={formati}').status_code, 200)
+        self.assertEqual(self.client.get(reverse('blloqet') + '?viti=2026&eksporto=pdf&me_pagesat=1').status_code, 200)
+        # monitoruesi shikon, por nuk ndryshon
+        m = User.objects.create_user('mon', password='x')
+        ProfilStafi.objects.create(user=m, rol='MONITORUES')
+        self.client.force_login(m)
+        self.assertEqual(self.client.get(reverse('blloqet')).status_code, 200)
+        self.client.post(reverse('blloqet'), {'veprimi': 'fshi', 'pk': b.pk})
+        self.assertTrue(BllokuFaturave.objects.filter(pk=b.pk).exists())
+
+    def test_borxhlinjte_word_dhe_kolona(self):
+        from io import BytesIO
+        from docx import Document
+        Shtepia.objects.create(nr_shtepise='0002', emri_kryefamiljarit='Dritan', mbiemri_kryefamiljarit='Hoxha',
+                               viti_fillimit_antaresise=timezone.now().year)   # vetëm 1 vit borxh
+        r = self.client.get(reverse('puna_antaresia'))
+        self.assertContains(r, 'data-borxh=')
+        self.assertContains(r, 'Word: borxhlinjtë')
+        r = self.client.get(reverse('borxhlinjte_word') + '?min=2')
+        self.assertEqual(r.status_code, 200)
+        teksti = '\n'.join(c.text for t in Document(BytesIO(r.content)).tables for row in t.rows for c in row.cells)
+        self.assertIn('Agim Besim Gashi', teksti)       # emri i plotë
+        self.assertNotIn('Dritan', teksti)              # ka vetëm 1 vit borxh

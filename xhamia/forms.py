@@ -4,6 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django import forms
 from django.utils import timezone
 from django.contrib.auth.models import User
+from .models import BllokuFaturave  # noqa: E402
 from .models import (
     ProfilStafi, Kategoria, Shtepia, PagesaAntaresia, PagesaFondi, Harxhimi, LlojiPageses,
     PagesaVarrezave, KonfigurimiVarrezave, KonfigurimiSistemit,
@@ -552,3 +553,16 @@ class KonfigurimiSistemitForm(forms.ModelForm):
     def clean_gmail_app_password(self):
         val = (self.cleaned_data.get('gmail_app_password') or '').replace(' ', '')
         return val or self.instance.gmail_app_password
+
+
+class BllokuFaturaveForm(forms.ModelForm):
+    """Një bllok i Myftinisë: kur u mor, kur u dorëzua dhe (opsionale) shifrat e listës së dorëzuar."""
+
+    class Meta:
+        model = BllokuFaturave
+        fields = ['viti', 'nr_rendor', 'blloku', 'data_marrjes', 'data_dorezimit', 'antare', 'shuma_den', 'shuma_eur',
+                  'totali_eur', 'shenime']
+        widgets = {
+            'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'data_dorezimit': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+        }

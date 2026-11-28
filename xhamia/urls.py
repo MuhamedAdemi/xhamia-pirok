@@ -6,6 +6,7 @@ urlpatterns = [
     # Puna e përditshme (si Masjid Manager)
     path('puna/antaresia/', views_puna.puna_antaresia, name='puna_antaresia'),
     path('puna/antaresia/kategoria/', views_puna.ndrysho_kategorine, name='ndrysho_kategorine'),
+    path('puna/antaresia/borxhlinjte.docx', views_puna.borxhlinjte_word, name='borxhlinjte_word'),
     path('puna/hyrese/', views_puna.puna_hyrese, name='puna_hyrese'),
     path('puna/dalese/', views_puna.puna_dalese, name='puna_dalese'),
     path('puna/llojet/', views_puna.puna_llojet, name='puna_llojet'),
@@ -96,6 +97,7 @@ urlpatterns = [
     path('sms/borxhlinjte/', views.borxhlinjte_sms, name='borxhlinjte_sms'),
     path('njoftime/', views.njoftimet_faqja, name='njoftimet'),
     path('powerbi/', views.powerbi_faqja, name='powerbi'),
+    path('blloqet/', views.blloqet_faqja, name='blloqet'),
     path('powerbi/<str:emri>.csv', views.powerbi_csv, name='powerbi_csv'),
     path('njoftime/<int:pk>/', views.njoftimi, name='njoftimi'),
     path('letrat/', views.letrat_borxh, name='letrat_borxh'),

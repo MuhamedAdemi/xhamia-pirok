@@ -98,6 +98,7 @@ def antaresia(viti):
         mbuluara[p.shtepia_id].update(range(p.viti, (p.viti_deri or p.viti) + 1))
     fillimet = [sh.viti_fillimit_antaresise for sh in shtepite if sh.viti_fillimit_antaresise]
     vitet = list(range(max(VITI_PARE, min(fillimet + list(vitet_me_te_dhena) + [viti_aktual])), viti_aktual + 1))
+    viti_max = {sh.id: max(list(mbuluara.get(sh.id, ())) + [sh.paguar_deri_viti or 0]) for sh in shtepite}
     mbulimi = []
     for v in vitet:
         detyruar = paguar = 0
@@ -105,7 +106,8 @@ def antaresia(viti):
             if sh.kategoria_id in gratis or (sh.viti_fillimit_antaresise or 0) > v:
                 continue
             detyruar += 1
-            if v in mbuluara.get(sh.id, ()) or (sh.paguar_deri_viti and sh.paguar_deri_viti >= v):
+            # Rregulli i statistikave: kush ka paguar një vit të mëvonshëm (p.sh. 2026), i ka paguar edhe vitet para tij
+            if viti_max[sh.id] >= v:
                 paguar += 1
         mbulimi.append({'viti': v, 'paguar': paguar, 'papaguar': detyruar - paguar,
                         'perqindja': round(100 * paguar / detyruar, 1) if detyruar else 0})

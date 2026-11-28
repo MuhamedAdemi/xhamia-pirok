@@ -1,0 +1,207 @@
+{% extends 'base.html' %}
+{% load static shumat widget_tweaks %}
+{% block titulli %}Blloqet e Myftinisë {{ viti }} — Xhamia Pirok{% endblock %}
+{% block stile %}<link rel="stylesheet" href="{% static 'css/bi.css' %}">{% endblock %}
+
+{% block kontent %}
+<div class="page-header">
+  <div>
+    <h2>📦 Blloqet e Myftinisë — {{ viti }}</h2>
+    <p>Lista e blloqeve të antarësisë si ajo që dorëzohet në Myftini: kur u mor blloku, kur u dorëzua dhe sa u mblodh.
+      Shifrat <strong>sipas listës</strong> (edhe para aplikacionit) dhe pagesat <strong>në aplikacion</strong> mbahen veç.</p>
+  </div>
+  <div class="flex gap-3" style="white-space:nowrap;">
+    <a href="?viti={{ viti }}&eksporto=pdf" class="btn-kryesor">📄 PDF</a>
+    <a href="?viti={{ viti }}&eksporto=pdf&me_pagesat=1" class="btn-dytësor" title="Lista + pagesat e çdo blloku (kush dhe sa)">📄 PDF + pagesat</a>
+    <a href="?viti={{ viti }}&eksporto=excel" class="btn-dytësor">📊 Excel</a>
+  </div>
+</div>
+
+<div class="bi-faqja">
+  <div class="bi-filtrat">
+    <div class="bi-slicer"><div class="bi-slicer-t">Viti</div>
+      <div class="bi-chips">{% for v in vitet %}<a class="bi-chip{% if v == viti %} aktiv{% endif %}" href="?viti={{ v }}" style="text-decoration:none;">{{ v }}</a>{% endfor %}</div></div>
+  </div>
+
+  <div class="bi-kpi-rreshti" style="margin-top:12px;">
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Gjithsej {{ viti }}</div><div class="bi-kpi-vlera">{{ s.totali|euro }}</div>
+      <div class="bi-kpi-nen">{{ s.den|shuma:"MKD"|default:"0 den" }} · {{ s.eur|shuma:"EUR"|default:"0 €" }}</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Antarë (pagesa)</div><div class="bi-kpi-vlera">{{ s.antare }}</div>
+      <div class="bi-kpi-nen">mesatarisht {{ s.mesatarja|euro }} për antar</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Blloqe</div><div class="bi-kpi-vlera">{{ s.dorezuar }} <small>/ {{ s.blloqe }} të dorëzuara</small></div>
+      <div class="bi-kpi-nen">mesatarisht {{ s.mesatarja_bllok|euro }} për bllok{% if s.dite_mesatare is not None %} · një bllok mbushet e dorëzohet për ~{{ s.dite_mesatare }} ditë{% endif %}</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Para aplikacionit / në aplikacion</div>
+      <div class="bi-kpi-vlera" style="font-size:22px;">{{ s.para_totali|euro }} <small>/ {{ s.app_totali|euro }}</small></div>
+      <div class="bi-kpi-nen">{{ s.app_nr }} pagesa të regjistruara në aplikacion me këto blloqe</div></div>
+  </div>
+
+  <div class="bi-rrjeta bi-r-3-2">
+    <section class="bi-karta">
+      <header><div><h5>📦 Sa u mblodh në çdo bllok</h5><span class="bi-shenim">totali € sipas listës · pjesa e errët: e regjistruar në aplikacion</span></div></header>
+      <div class="bi-grafik" style="height:260px;"><canvas id="gBlloqet" role="img" aria-label="Totali i çdo blloku"></canvas></div>
+    </section>
+    <section class="bi-karta">
+      <header><div><h5>📈 Vit për vit</h5><span class="bi-shenim">totali i listave të dorëzuara</span></div></header>
+      <div class="bi-grafik" style="height:120px;"><canvas id="gVitet" role="img" aria-label="Totali vit për vit"></canvas></div>
+      <div id="biVitetTabela" style="margin-top:10px;"></div>
+    </section>
+  </div>
+
+  <section class="bi-karta">
+    <header><div><h5>🧾 Lista e blloqeve {{ viti }}</h5>
+      <span class="bi-shenim">Burimi: 📄 sipas listës (fletores) · 💻 në aplikacion. "Para aplikacionit" = lista − pagesat në aplikacion.</span></div></header>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami tabela-regjistri">
+        <thead><tr><th>Nr</th><th>Blloku</th><th>Marrë më</th><th>Dorëzuar më</th><th class="djathtas">Ditë</th><th class="djathtas">Antarë</th>
+          <th class="djathtas">Shuma den</th><th class="djathtas">Shuma €</th><th class="djathtas">Totali €</th>
+          <th class="djathtas">💻 Në aplikacion</th><th class="djathtas">📄 Para aplikacionit</th><th></th></tr></thead>
+        <tbody>
+          {% for r in lista %}
+          <tr{% if ndryshim and ndryshim.pk == r.b.pk %} style="background:#eef5fd;"{% endif %}>
+            <td class="tekst-dytësor">{{ r.nr }}</td>
+            <td style="white-space:nowrap;"><a href="{% url 'fletorja_bllokut' %}?lloji=antaresia&blloku={{ r.b.blloku }}" title="Pagesat e bllokut (kush dhe sa)"><strong>{{ r.b.blloku }}</strong></a>
+              {% if r.b.shenime %}<span title="{{ r.b.shenime }}" style="cursor:help;">ℹ️</span>{% endif %}
+              {% if r.burimi == 'liste' %}<span title="vetëm sipas listës">📄</span>{% elif r.burimi == 'app' %}<span title="vetëm nga aplikacioni">💻</span>{% elif r.burimi == 'liste_app' %}<span title="lista + aplikacioni">📄💻</span>{% endif %}
+              {% if r.prishura %}<span class="badge-gri" title="fatura të prishura">❌ {{ r.prishura }}</span>{% endif %}</td>
+            <td>{{ r.b.data_marrjes|date:"d.m.Y"|default:"—" }}</td>
+            <td>{% if r.b.data_dorezimit %}{{ r.b.data_dorezimit|date:"d.m.Y" }}{% else %}<span class="badge-portokalli">pa dorëzuar</span>{% endif %}</td>
+            <td class="djathtas tekst-dytësor">{{ r.dite|default_if_none:"" }}</td>
+            <td class="djathtas">{{ r.antare|default:"" }}</td>
+            <td class="djathtas">{{ r.den|shuma:"MKD" }}</td>
+            <td class="djathtas">{{ r.eur|shuma:"EUR" }}</td>
+            <td class="djathtas"><strong>{{ r.totali|shuma:"EUR" }}</strong></td>
+            <td class="djathtas">{% if r.app_nr %}{{ r.app_nr }} · {{ r.app_totali|shuma:"EUR" }}{% endif %}</td>
+            <td class="djathtas">{% if r.para_totali %}{{ r.para_nr }} · {{ r.para_totali|shuma:"EUR" }}{% endif %}</td>
+            <td style="white-space:nowrap;">{% if mund %}<a class="btn-ikon" href="?viti={{ viti }}&ndrysho={{ r.b.pk }}#forma" title="Ndrysho (p.sh. data e dorëzimit)">✏️</a>{% endif %}
+              {% if eshte_admin %}<form method="post" style="display:inline;" onsubmit="return confirm('Ta heq bllokun {{ r.b.blloku }} nga lista? Pagesat nuk preken.');">{% csrf_token %}
+                <input type="hidden" name="veprimi" value="fshi"><input type="hidden" name="pk" value="{{ r.b.pk }}"><button class="btn-ikon" title="Hiq nga lista">🗑️</button></form>{% endif %}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="12" style="text-align:center; padding:30px; color:var(--tekst-dytësor);">Asnjë bllok për {{ viti }} — shtojeni më poshtë ose importoni listën nga Excel.</td></tr>
+          {% endfor %}
+          {% if lista %}
+          <tr class="rresht-total total-gjithsej">
+            <td></td><td colspan="4">Totali antarësi për {{ viti }}</td><td class="djathtas">{{ s.antare }}</td>
+            <td class="djathtas">{{ s.den|shuma:"MKD" }}</td><td class="djathtas">{{ s.eur|shuma:"EUR" }}</td>
+            <td class="djathtas">{{ s.totali|shuma:"EUR" }}</td><td class="djathtas">{{ s.app_totali|shuma:"EUR" }}</td>
+            <td class="djathtas">{{ s.para_totali|shuma:"EUR" }}</td><td></td>
+          </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if pa_regjister %}
+    <p class="ndihma" style="margin-top:10px;">💻 Blloqe me pagesa në aplikacion që s'janë ende në listë:
+      {% for b in pa_regjister %}<a href="?viti={{ viti }}&shto={{ b.blloku }}#forma" class="badge-kafe" style="margin-right:4px;">➕ {{ b.blloku }} ({{ b.nr }} pagesa · {{ b.totali|euro }})</a>{% endfor %}</p>
+    {% endif %}
+  </section>
+
+  <section class="bi-karta">
+    <header><div><h5>🏠 Statistika vjetore e antarësisë — sa shtëpi e kanë paguar çdo vit</h5>
+      <span class="bi-shenim">Kush ka paguar një vit (p.sh. 2026) llogaritet se i ka paguar edhe vitet para tij · pa shtëpitë gratis</span></div></header>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami">
+        <thead><tr><th>Viti</th><th class="djathtas">Me detyrim</th><th class="djathtas">Kanë paguar</th><th class="djathtas">Pa paguar</th><th style="width:40%;">Përqindja</th></tr></thead>
+        <tbody>{% for m in mbulimi %}<tr><td><strong>{{ m.viti }}</strong></td><td class="djathtas">{{ m.paguar|add:m.papaguar }}</td>
+          <td class="djathtas">{{ m.paguar }}</td><td class="djathtas">{{ m.papaguar }}</td>
+          <td><div class="bi-rr" style="grid-template-columns:1fr auto; padding:0;"><div class="bi-rr-sh"><div class="bi-rr-b" style="width:{{ m.perqindja|stringformat:'s' }}%; background:#2a78d6;"></div></div>
+            <div class="bi-rr-v">{{ m.perqindja }}%</div></div></td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </section>
+
+  {% if mund %}
+  <div class="bi-rrjeta bi-r-2">
+    <section class="bi-karta" id="forma">
+      <header><div><h5>{% if ndryshim %}✏️ Ndrysho bllokun {{ ndryshim.blloku }}{% else %}➕ Shto bllok{% endif %}</h5>
+        <span class="bi-shenim">Kur merrni bllokun: blloku + data e marrjes. Kur e dorëzoni: data e dorëzimit (dhe shifrat e listës nëse dëshironi).</span></div></header>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="veprimi" value="ruaj">{% if ndryshim %}<input type="hidden" name="pk" value="{{ ndryshim.pk }}">{% endif %}
+        <div class="grid-3">
+          <div class="forma-grup"><label>Blloku</label>{% render_field form.blloku placeholder="p.sh. 1395" inputmode="numeric" %}{% for e in form.blloku.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+          <div class="forma-grup"><label>Viti i listës</label>{% render_field form.viti %}</div>
+          <div class="forma-grup"><label>Nr. në listë</label>{% render_field form.nr_rendor placeholder="vetë" %}</div>
+          <div class="forma-grup"><label>📥 Marrë më</label>{% render_field form.data_marrjes %}</div>
+          <div class="forma-grup"><label>📤 Dorëzuar më</label>{% render_field form.data_dorezimit %}</div>
+          <div class="forma-grup"><label>Antarë (sipas listës)</label>{% render_field form.antare %}</div>
+          <div class="forma-grup"><label>Shuma den (sipas listës)</label>{% render_field form.shuma_den %}</div>
+          <div class="forma-grup"><label>Shuma € (sipas listës)</label>{% render_field form.shuma_eur %}</div>
+          <div class="forma-grup"><label>Totali € (sipas listës)</label>{% render_field form.totali_eur %}</div>
+        </div>
+        <div class="forma-grup"><label>Shënime</label>{% render_field form.shenime %}</div>
+        <p class="ndihma">Shifrat e listës lërini bosh nëse gjithë blloku është regjistruar në aplikacion — atëherë llogariten vetë.</p>
+        <button type="submit" class="btn-kryesor">💾 Ruaj</button>{% if ndryshim %} <a href="?viti={{ viti }}" class="btn-dytësor">Anulo</a>{% endif %}
+      </form>
+    </section>
+
+    <section class="bi-karta">
+      <header><div><h5>📥 Importo listat e vjetra nga Excel</h5>
+        <span class="bi-shenim">Kolonat: Viti · Nr · Blloku · Data e marrjes · Data e dorëzimit · Antarë · Shuma den · Shuma € · Totali € · Shënime</span></div></header>
+      {% if parapamja %}
+      <p><strong>Parapamja: {{ parapamja|length }} blloqe.</strong> Kontrollojini, pastaj konfirmoni. (Blloqet me të njëjtin vit + nr përditësohen.)</p>
+      <div style="max-height:320px; overflow:auto; margin-bottom:10px;">
+        <table class="tabela-xhami" style="font-size:12.5px;">
+          <thead><tr><th>Viti</th><th>Nr</th><th>Blloku</th><th>Marrë</th><th>Dorëzuar</th><th>Antarë</th><th>Den</th><th>€</th><th>Totali</th></tr></thead>
+          <tbody>{% for r in parapamja %}<tr><td>{{ r.viti }}</td><td>{{ r.nr_rendor|default:"" }}</td><td>{{ r.blloku }}</td>
+            <td>{{ r.data_marrjes|date:"d.m.Y"|default:"—" }}</td><td>{{ r.data_dorezimit|date:"d.m.Y"|default:"—" }}</td><td>{{ r.antare|default:"" }}</td>
+            <td>{{ r.shuma_den|shuma:"MKD" }}</td><td>{{ r.shuma_eur|shuma:"EUR" }}</td><td>{{ r.totali_eur|shuma:"EUR" }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <form method="post" class="flex gap-3">{% csrf_token %}
+        <button type="submit" name="veprimi" value="konfirmo" class="btn-kryesor">✅ Konfirmo importin</button>
+        <button type="submit" name="veprimi" value="anulo" class="btn-dytësor">Anulo</button>
+      </form>
+      {% else %}
+      <form method="post" enctype="multipart/form-data" class="flex gap-3" style="flex-wrap:wrap; align-items:center;">
+        {% csrf_token %}<input type="hidden" name="veprimi" value="importo">
+        <input type="file" name="skedari" accept=".xlsx" required>
+        <button type="submit" class="btn-kryesor">Shiko parapamjen</button>
+      </form>
+      {% endif %}
+      {% for g in gabimet_importit %}<p class="gabim-fusha">{{ g }}</p>{% endfor %}
+    </section>
+  </div>
+  {% endif %}
+</div>
+{{ grafiket|json_script:"te-dhenat-bi" }}
+{% endblock %}
+
+{% block skripte %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/bi.js' %}"></script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('te-dhenat-bi').textContent);
+  const { P, eur, eurK, nr } = BI;
+  BI.konfiguroChartJs();
+  if (D.blloqet.length) {
+    BI.grafik('gBlloqet', {
+      type: 'bar',
+      data: { labels: D.blloqet.map(b => b.blloku), datasets: [
+        { label: '💻 Në aplikacion', data: D.blloqet.map(b => Math.min(b.app, b.totali)), backgroundColor: P.s[0], borderRadius: 0, stack: 's', maxBarThickness: 34 },
+        { label: '📄 Para aplikacionit / sipas listës', data: D.blloqet.map(b => Math.max(0, b.totali - b.app)), backgroundColor: '#86b6ef',
+          borderRadius: 4, borderSkipped: 'start', stack: 's', maxBarThickness: 34 },
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top', align: 'start' }, tooltip: { callbacks: {
+          title: c => `Blloku ${D.blloqet[c[0].dataIndex].blloku}`,
+          label: c => ` ${eur(c.raw)}  ${c.dataset.label}`,
+          footer: c => { const b = D.blloqet[c[0].dataIndex]; return `Gjithsej ${eur(b.totali)} · ${nr(b.antare)} antarë` + (b.dorezuar ? ` · dorëzuar ${b.dorezuar}` : ' · pa dorëzuar'); } } } },
+        scales: { x: { stacked: true, grid: { display: false }, border: { color: P.axis } },
+                  y: { stacked: true, beginAtZero: true, grid: { color: P.grid }, border: { display: false }, ticks: { maxTicksLimit: 5, callback: eurK } } } },
+    });
+  }
+  if (D.krahasimi.length) {
+    BI.grafik('gVitet', {
+      type: 'bar',
+      data: { labels: D.krahasimi.map(k => k.viti), datasets: [{ data: D.krahasimi.map(k => k.totali), borderRadius: 4, borderSkipped: 'start',
+        maxBarThickness: 46, backgroundColor: D.krahasimi.map(k => (k.viti === D.viti ? P.s[0] : P.prev)), etiketat: 'te_gjitha' }] },
+      options: { indexAxis: 'x', responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + eur(c.raw) } } }, scales: BI.boshtet(eurK) },
+    });
+    BI.renditja(document.getElementById('biVitetTabela'), D.krahasimi.slice().reverse().map(k => ({
+      emri: `${k.viti} · ${nr(k.antare)} antarë`, nen: `${eur(k.mesatarja)} për antar`, vlera: k.totali, ngjyra: k.viti === D.viti ? P.s[0] : P.prev })));
+  }
+})();
+</script>
+{% endblock %}

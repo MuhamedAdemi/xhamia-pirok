@@ -74,6 +74,8 @@ def puna_antaresia(request):
         sh.ka_paguar = sh.id in paguar
         sh.gjendja = _gjendja_tekst(gjendja[sh.id], sh.kategoria_id in gratis, sot.year)
         sh.kat = emrat.get(sh.kategoria_id)
+        sh.borxh_vite = len(gjendja[sh.id]['papaguara'])
+        sh.borxhi = gjendja[sh.id]['borxhi']
     return render(request, 'puna/antaresia.html', {
         'shtepite': shtepite, 'viti': viti, 'aktive': aktive, 'kerkimi': request.GET.get('q', ''),
         'kategorite': kategorite, 'pa_kategori': sum(1 for sh in shtepite if not sh.kat),
@@ -298,6 +300,45 @@ def evidenca_antaresise(request):
         'kolonat_kat': kategorite[0] if kategorite else [], 'totali_kat': kategorite[2] if kategorite else [],
         'te_gjitha_vitet': list(range(2015, viti + 2)), 'faqja_aktive': 'evidenca',
     })
+
+
+def borxhlinjte(min_vite=2, kategoria=''):
+    """Shtëpitë aktive me të paktën `min_vite` vite antarësie pa paguar, sipas alfabetit shqip."""
+    shtepite = Shtepia.objects.filter(është_aktiv=True).select_related('kategoria')
+    if kategoria.isdigit():
+        shtepite = shtepite.filter(kategoria_id=int(kategoria))
+    elif kategoria == 'asnje':
+        shtepite = shtepite.filter(kategoria__isnull=True)
+    shtepite = list(shtepite)
+    gjendja = gjendja_e_shtepive(shtepite)
+    gratis = kategorite_gratis()
+    numrat = numrat_e_kategorive()
+    viti_aktual = timezone.localdate().year
+    rreshtat = []
+    for sh in shtepite:
+        g = gjendja[sh.id]
+        if sh.kategoria_id in gratis or len(g['papaguara']) < min_vite:
+            continue
+        rreshtat.append({'shtepia': sh, 'vite': len(g['papaguara']), 'borxhi': g['borxhi'],
+                         'paguar_deri': _gjendja_tekst(g, False, viti_aktual)[0], 'kat': numrat.get(sh.kategoria_id, ''),
+                         'vitet': g['papaguara']})
+    rreshtat.sort(key=lambda r: (fletorja.celesi_shqip(r['shtepia'].emri_kryefamiljarit),
+                                 fletorja.celesi_shqip(r['shtepia'].emri_prindit),
+                                 fletorja.celesi_shqip(r['shtepia'].mbiemri_kryefamiljarit)))
+    return rreshtat
+
+
+@login_required
+def borxhlinjte_word(request):
+    """Lista Word e borxhlinjve (p.sh. 2 e më shumë vite pa paguar) — me emrin e plotë: "Adem Nexhmi Ademi"."""
+    if not mund_shikoje(request.user):
+        return redirect('dashboard')
+    min_vite = max(1, _viti(request.GET.get('min'), 2))
+    rreshtat = borxhlinjte(min_vite, request.GET.get('kategoria', ''))
+    data = timezone.localdate()
+    resp = HttpResponse(word.borxhlinjte_word(rreshtat, min_vite, data), content_type=WORD)
+    resp['Content-Disposition'] = f'attachment; filename="borxhlinjte_{min_vite}_vite_{data.isoformat()}.docx"'
+    return resp
 
 
 @login_required

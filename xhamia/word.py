@@ -125,6 +125,57 @@ def fletorja_word(vitet, rreshtat, data, filtri=''):
     return _ruaj(doc)
 
 
+# ─── Lista e borxhlinjve ──────────────────────────────────────────────────────────
+
+def borxhlinjte_word(rreshtat, min_vite, data):
+    """A4: Nr · Nr. sh. · Emri i plotë (Emri Prindi Mbiemri) · Telefoni · Kat. · Paguar deri · Vite · Borxhi."""
+    from .gjendja import vitet_tekst
+    from .models import formato_shumen
+    doc = _dokumenti(margjina=1.3)
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    run = p.add_run(f'LISTA E BORXHLINJVE — ANTARËSIA ({min_vite} E MË SHUMË VITE PA PAGUAR)')
+    run.bold, run.font.size, run.font.color.rgb = True, Pt(12.5), BLU
+    p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    borxhi = sum(r['borxhi'] for r in rreshtat)
+    run = p.add_run(f'Xhamia Pirok · gjendja më {data.strftime("%d.%m.%Y")} · {len(rreshtat)} kryefamiljarë · '
+                    f'borxhi minimal gjithsej {formato_shumen(borxhi, "EUR")}')
+    run.font.size, run.font.color.rgb = Pt(8.5), GRI
+    p.paragraph_format.space_after = Pt(8)
+
+    koka = ['Nr.', 'Nr. sh.', 'Emri i plotë', 'Telefoni', 'Kat.', 'Paguar deri', 'Vite pa paguar', 'Borxhi']
+    gjeresite = [Cm(g) for g in (0.9, 1.3, 6.0, 2.7, 0.9, 1.6, 3.2, 1.8)]
+    tabela = doc.add_table(rows=1, cols=len(koka))
+    tabela.style = 'Table Grid'
+    tabela.alignment = WD_TABLE_ALIGNMENT.CENTER
+    tabela.autofit = False
+    for i, (q, t) in enumerate(zip(tabela.rows[0].cells, koka)):
+        q.width = gjeresite[i]
+        _shkruaj(q, t, 8.5, bold=True, ngjyra=RGBColor(0xFF, 0xFF, 0xFF), qender=True)
+        _hije(q, '1F4E79')
+    _perserit_koken(tabela.rows[0])
+    for nr, r in enumerate(rreshtat, 1):
+        sh = r['shtepia']
+        vlerat = [nr, sh.nr_shtepise, sh.emri_i_plote, sh.nr_telefoni_kryesor or '', r['kat'], r['paguar_deri'],
+                  f"{r['vite']} ({vitet_tekst(r['vitet'])})", formato_shumen(r['borxhi'], 'EUR')]
+        rreshti = tabela.add_row()
+        _mos_ndaj(rreshti)
+        for i, (q, v) in enumerate(zip(rreshti.cells, vlerat)):
+            q.width = gjeresite[i]
+            if i == 2:
+                _shkruaj(q, v, 9.5, bold=True)
+            elif i == 7:
+                _shkruaj(q, v, 9, bold=True, ngjyra=RGBColor(0xCC, 0x00, 0x00))
+            else:
+                _shkruaj(q, v, 8.5 if i == 6 else 9, qender=i in (0, 1, 4, 5))
+    rreshti = tabela.add_row()
+    q = rreshti.cells[0].merge(rreshti.cells[6])
+    _shkruaj(q, f'GJITHSEJ · {len(rreshtat)} kryefamiljarë', 9.5, bold=True)
+    _shkruaj(rreshti.cells[7], formato_shumen(borxhi, 'EUR'), 9.5, bold=True, ngjyra=RGBColor(0xCC, 0x00, 0x00))
+    return _ruaj(doc)
+
+
 # ─── Letrat "Informim" ──────────────────────────────────────────────────────────
 
 def _paragraf(qeliza, i_pari=False, para=4, pas=4, rreshtimi=None):

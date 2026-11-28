@@ -37,11 +37,13 @@
       var fjalet = normalizo(input.value).split(/\s+/).filter(Boolean);
       var statusi = tabela.dataset.statusi || '';
       var kategoria = tabela.dataset.kategoria || '';
+      var borxhMin = +(tabela.dataset.borxhMin || 0);
       var n = 0;
       rreshtat.forEach(function (r) {
         var ok = fjalet.every(function (f) { return r.dataset.t.indexOf(f) !== -1; })
           && (!statusi || r.dataset.statusi === statusi)
-          && (!kategoria || r.dataset.kategoria === kategoria);
+          && (!kategoria || r.dataset.kategoria === kategoria)
+          && (!borxhMin || +(r.dataset.borxh || 0) >= borxhMin);
         r.hidden = !ok;
         if (ok) n++;
         r.querySelectorAll('[data-th]').forEach(function (td) { thekso(td, ok ? fjalet : []); });
@@ -71,6 +73,26 @@
       tabela.dataset.kategoria = zgjedhja.value;
       tabela.dispatchEvent(new Event('filtro'));
     });
+  });
+
+  // Filtri i borxhit (1+, 2+, 3+, 5+ vite) — edhe lidhja e Word-it të borxhlinjve ndjek filtrat
+  document.querySelectorAll('[data-filtro-borxhin]').forEach(function (zgjedhja) {
+    var tabela = document.querySelector(zgjedhja.dataset.filtroBorxhin);
+    var word = document.getElementById('wordBorxhlinjte');
+    var kategoria = document.getElementById('filtriKategorise');
+    function lidhja() {
+      if (!word) return;
+      var u = new URL(word.href, location.href);
+      u.searchParams.set('min', zgjedhja.value || '2');
+      if (kategoria && kategoria.value) u.searchParams.set('kategoria', kategoria.value); else u.searchParams.delete('kategoria');
+      word.href = u.pathname + u.search;
+    }
+    zgjedhja.addEventListener('change', function () {
+      tabela.dataset.borxhMin = zgjedhja.value;
+      tabela.dispatchEvent(new Event('filtro'));
+      lidhja();
+    });
+    if (kategoria) kategoria.addEventListener('change', lidhja);
   });
 
   // Butonat Gjitha / Të paguar / Pa paguar

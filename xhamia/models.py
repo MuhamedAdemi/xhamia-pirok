@@ -741,6 +741,37 @@ class FaturaEPrishur(models.Model):
         return f'Bllok {self.blloku} nr {self.nr_fatures} (e prishur)'
 
 
+class BllokuFaturave(models.Model):
+    """Një bllok faturash i Myftinisë: kur u mor, kur u dorëzua dhe shumat sipas listës që i dorëzohet Myftinisë.
+    Shumat e listës (`antare`, `shuma_den`, `shuma_eur`, `totali_eur`) janë për gjithë bllokun — edhe pagesat e
+    shkruara para aplikacionit; pagesat e regjistruara në aplikacion llogariten veç (shih xhamia/blloqet.py)."""
+    LLOJI_CHOICES = [('antaresia', 'Antarësia'), ('varrezat', 'Varrezat'), ('fondi', 'Fondi')]
+    lloji = models.CharField(max_length=10, choices=LLOJI_CHOICES, default='antaresia', verbose_name='Lloji')
+    viti = models.PositiveSmallIntegerField(verbose_name='Viti i raportit')
+    nr_rendor = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='Nr. në listë')
+    blloku = models.CharField(max_length=10, verbose_name='Blloku')
+    data_marrjes = models.DateField(null=True, blank=True, verbose_name='Data kur u mor')
+    data_dorezimit = models.DateField(null=True, blank=True, verbose_name='Data kur u dorëzua')
+    antare = models.PositiveIntegerField(null=True, blank=True, verbose_name='Antarë (sipas listës)')
+    shuma_den = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name='Shuma den (sipas listës)')
+    shuma_eur = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name='Shuma € (sipas listës)')
+    totali_eur = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name='Totali € (sipas listës)')
+    shenime = models.CharField(max_length=300, blank=True, verbose_name='Shënime')
+    krijuar_me = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = 'Bllok faturash'
+        verbose_name_plural = 'Blloqet e faturave'
+        ordering = ['viti', 'nr_rendor', 'data_marrjes', 'pk']
+
+    def __str__(self):
+        return f'Blloku {self.blloku} ({self.viti})'
+
+    @property
+    def ka_liste(self):
+        return any(v is not None for v in (self.antare, self.shuma_den, self.shuma_eur, self.totali_eur))
+
+
 class Njoftim(models.Model):
     """Njoftim ose urim për gjithë xhematin (p.sh. urimi i Bajramit, iftari i përbashkët) — me SMS te të gjithë
     që kanë telefon ose me email te të gjithë që kanë email. Dërgohet me valë (Gmail lejon ~500 marrës në ditë);

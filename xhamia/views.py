@@ -481,6 +481,90 @@ def _faturat_e_prishura(request, lloji):
 
 
 @login_required
+def blloqet_faqja(request):
+    """Blloqet e Myftinisë: lista vjetore (si ajo që dorëzohet), datat e marrjes / dorëzimit, statistikat,
+    importi i listave të vjetra nga Excel (parapamje → konfirmim) dhe eksporti PDF / Excel."""
+    from . import analiza, blloqet
+    from .forms import BllokuFaturaveForm
+    from .models import BllokuFaturave
+    if not mund_shikoje(request.user):
+        return redirect('dashboard')
+    mund = mund_regjistrojë(request.user)
+    vitet = sorted(set(BllokuFaturave.objects.values_list('viti', flat=True)) | {timezone.localdate().year}, reverse=True)
+    viti = int(request.GET['viti']) if request.GET.get('viti', '').isdigit() else vitet[0]
+    kthimi = f"{reverse('blloqet')}?viti={viti}"
+
+    if request.GET.get('eksporto') == 'pdf':
+        resp = HttpResponse(blloqet.pdf(viti, me_pagesat=bool(request.GET.get('me_pagesat'))), content_type='application/pdf')
+        resp['Content-Disposition'] = f'attachment; filename="blloqet_{viti}.pdf"'
+        return resp
+    if request.GET.get('eksporto') == 'excel':
+        resp = HttpResponse(blloqet.excel(viti), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        resp['Content-Disposition'] = f'attachment; filename="blloqet_{viti}.xlsx"'
+        return resp
+
+    form, parapamja, gabimet_importit = None, request.session.get('importi_blloqeve'), []
+    instanca = None
+    if request.GET.get('ndrysho', '').isdigit():
+        instanca = get_object_or_404(BllokuFaturave, pk=request.GET['ndrysho'])
+    if request.method == 'POST':
+        if not mund:
+            messages.error(request, 'Nuk keni leje.')
+            return redirect(kthimi)
+        veprimi = request.POST.get('veprimi')
+        if veprimi == 'ruaj':
+            instanca = get_object_or_404(BllokuFaturave, pk=request.POST['pk']) if request.POST.get('pk', '').isdigit() else None
+            form = BllokuFaturaveForm(request.POST, instance=instanca)
+            if form.is_valid():
+                b = form.save()
+                messages.success(request, f'Blloku {b.blloku} u ruajt.')
+                return redirect(f"{reverse('blloqet')}?viti={b.viti}")
+        elif veprimi == 'fshi' and është_admin(request.user):
+            b = get_object_or_404(BllokuFaturave, pk=request.POST.get('pk'))
+            b.delete()
+            messages.success(request, f'Blloku {b.blloku} u hoq nga lista (pagesat e tij nuk preken).')
+            return redirect(kthimi)
+        elif veprimi == 'importo' and request.FILES.get('skedari'):
+            try:
+                lexuar, gabimet_importit = blloqet.lexo_excel(request.FILES['skedari'])
+            except Exception as e:   # noqa: BLE001
+                lexuar, gabimet_importit = [], [f'Skedari nuk u lexua: {e}']
+            request.session['importi_blloqeve'] = blloqet.serializo(lexuar) if lexuar else None
+            parapamja = request.session['importi_blloqeve']
+        elif veprimi == 'konfirmo' and parapamja:
+            reja, perditesuara = blloqet.ruaj_importin(blloqet.deserializo(parapamja))
+            request.session.pop('importi_blloqeve', None)
+            messages.success(request, f'Importi u krye: {reja} blloqe të reja, {perditesuara} të përditësuara.')
+            return redirect(kthimi)
+        elif veprimi == 'anulo':
+            request.session.pop('importi_blloqeve', None)
+            return redirect(kthimi)
+    if form is None and mund:
+        initial = {'viti': viti}
+        if request.GET.get('shto'):
+            initial['blloku'] = request.GET['shto']
+        form = BllokuFaturaveForm(instance=instanca, initial=initial if instanca is None else None)
+
+    lista, pa_regjister = blloqet.rreshtat(viti)
+    stat = blloqet.statistika(lista)
+    krahasimi = blloqet.krahasimi_i_viteve()
+    grafiket = {
+        'blloqet': [{'blloku': r['b'].blloku, 'totali': float(r['totali']), 'app': float(r['app_totali']),
+                     'antare': r['antare'], 'dorezuar': r['b'].data_dorezimit.strftime('%d.%m.%Y') if r['b'].data_dorezimit else ''}
+                    for r in lista],
+        'mujore': stat['mujore'], 'krahasimi': krahasimi, 'viti': viti,
+    }
+    return render(request, 'dashboard/blloqet.html', {
+        'viti': viti, 'vitet': vitet, 'lista': lista, 'pa_regjister': pa_regjister, 's': stat,
+        'krahasimi': krahasimi, 'grafiket': grafiket, 'form': form, 'ndryshim': instanca, 'mund': mund,
+        'mbulimi': list(reversed(analiza.antaresia(timezone.localdate().year)['mbulimi'])),
+        'eshte_admin': është_admin(request.user),
+        'parapamja': blloqet.deserializo(parapamja) if parapamja else None, 'gabimet_importit': gabimet_importit,
+        'faqja_aktive': 'blloqet',
+    })
+
+
+@login_required
 def powerbi_faqja(request):
     """Lidhjet CSV për Power BI: krijo / ndrysho / mbyll çelësin sekret dhe udhëzimet."""
     import secrets

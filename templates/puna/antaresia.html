@@ -37,6 +37,17 @@
       <option value="asnje">Pa kategori ({{ pa_kategori }})</option>
     </select>
   </div>
+  <div class="puna-fusha">
+    <label for="filtriBorxhit">Borxh</label>
+    <select id="filtriBorxhit" data-filtro-borxhin="#tabelaShtepite">
+      <option value="">Të gjithë</option>
+      <option value="1">1 e më shumë vite</option>
+      <option value="2">2 e më shumë vite</option>
+      <option value="3">3 e më shumë vite</option>
+      <option value="5">5 e më shumë vite</option>
+    </select>
+  </div>
+  <a href="{% url 'borxhlinjte_word' %}?min=2" id="wordBorxhlinjte" class="btn-dytësor no-print" title="Lista Word e borxhlinjve me emrin e plotë (sipas filtrave Borxh dhe Kategoria)">📄 Word: borxhlinjtë</a>
   {% if eshte_admin %}<a href="{% url 'shto_shtepi' %}" class="btn-kryesor">Shto qytetar</a>{% endif %}
   <button type="button" class="btn-kryesor" onclick="window.print()">Printo</button>
 </div>
@@ -50,13 +61,13 @@
     <tr>
       <th>Nr.</th>
       <th class="ikon"></th>
-      <th>Emri</th><th>Prindi</th><th>Mbiemri</th><th>Telefon</th><th class="kol-kategoria">Kategoria</th><th>Paguar deri</th>
+      <th>Emri</th><th>Prindi</th><th>Mbiemri</th><th>Telefon</th><th class="kol-kategoria">Kategoria</th><th>Paguar deri</th><th>Borxh</th>
       <th class="ikon"></th>{% if eshte_admin %}<th class="ikon"></th>{% endif %}
     </tr>
   </thead>
   <tbody>
     {% for sh in shtepite %}
-    <tr data-statusi="{% if sh.ka_paguar %}paguar{% else %}papaguar{% endif %}" {% if not sh.ka_paguar %}class="pa-paguar"{% endif %} data-kategoria="{{ sh.kategoria_id|default:'asnje' }}">
+    <tr data-statusi="{% if sh.ka_paguar %}paguar{% else %}papaguar{% endif %}" {% if not sh.ka_paguar %}class="pa-paguar"{% endif %} data-kategoria="{{ sh.kategoria_id|default:'asnje' }}" data-borxh="{{ sh.borxh_vite }}">
       <td data-th>{{ sh.nr_shtepise }}</td>
       <td class="ikon"><button type="button" class="btn-ikon btn-plus" data-hap="{{ sh.pk }}" title="Veprimet: edito, antarësia, fondi, varrezat">+</button></td>
       <td><a href="/shtepite/{{ sh.pk }}/" data-me-kthim data-th>{{ sh.emri_kryefamiljarit }}</a></td>
@@ -68,11 +79,12 @@
         {% elif sh.kat %}<b title="{{ sh.kat.emri }}">{{ sh.kat.nr|default:sh.kat.emri }}</b>{% endif %}
       </td>
       <td class="puna-gjendja{% if sh.gjendja.1 %} me-borxh{% endif %}">{{ sh.gjendja.0 }}</td>
+      <td class="puna-borxh" data-pa-kerkim>{% if sh.borxh_vite %}<span class="borxh-vite{% if sh.borxh_vite >= 2 %} shume{% endif %}">{{ sh.borxh_vite }} {% if sh.borxh_vite == 1 %}vit{% else %}vite{% endif %}</span> <small>{{ sh.borxhi|floatformat:0 }} €</small>{% else %}<span class="tekst-dytësor">—</span>{% endif %}</td>
       <td class="ikon">{% if eshte_admin %}<a class="btn-ikon" data-me-kthim data-pk="{{ sh.pk }}" href="/shtepite/{{ sh.pk }}/edito/" title="Ndrysho të dhënat e shtëpisë">✏️</a>{% else %}<a class="btn-ikon" href="/shtepite/{{ sh.pk }}/" title="Hap">✏️</a>{% endif %}</td>
       {% if eshte_admin %}<td class="ikon"><a class="btn-ikon" href="{% url 'fshi_shtepi' sh.pk %}" title="Çaktivizo">🗑️</a></td>{% endif %}
     </tr>
     {% endfor %}
-    <tr data-bosh="1" data-asnje hidden><td colspan="10" style="text-align:center; padding:30px; color:var(--tekst-dytësor);">Asnjë qytetar me këtë kërkim.</td></tr>
+    <tr data-bosh="1" data-asnje hidden><td colspan="11" style="text-align:center; padding:30px; color:var(--tekst-dytësor);">Asnjë qytetar me këtë kërkim.</td></tr>
   </tbody>
 </table>
 </div>

@@ -136,6 +136,15 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   + `dashboard_antaresia.js` / `dashboard_fondi.js` filter in the browser (year, months, currency, category / type, zekat)
   with cross-filter clicks; `static/css/bi.css`. Validated palette (blue #2a78d6, orange #eb6834, aqua…), one y-axis only,
   previous year in gray. Fund: income vs expenses, balance "bridge" (waterfall), types treemap, expenses, top donors, zekat.
+- **Muftiate blocks** (`BllokuFaturave`, page `blloqet/`, `xhamia/blloqet.py`): yearly list like the paper report
+  handed to the Muftiate ("Bloki Nr. X data <taken> (<handed in>)", antar, den, €, total). Per block: date taken / handed in,
+  figures "sipas listës" (whole block, incl. before the app; imported from Excel with preview → confirm) kept SEPARATE from
+  payments registered in the app ("para aplikacionit" = list − app); stats (total, members, €/member, days to fill a block,
+  year vs year), yearly coverage table, PDF (+ payments of each block) / Excel. The Excel with the 2025/2026 lists lives
+  outside the repo (user's Desktop folder `xhamiapirok`). Coverage stats rule: a house that paid a later year counts as
+  paid for all earlier years (`analiza.antaresia` mbulimi).
+- Antarësia list (Puna e përditshme) has a **Borxh** column (years + €), a "Borxh 1+/2+/3+/5+ vite" filter and
+  "📄 Word: borxhlinjtë" (`borxhlinjte_word`: full name "Emri Prindi Mbiemri", phone, paid up to, years, debt).
 - **Power BI** (`xhamia/powerbi.py`, page `powerbi/`, admin): CSV tables (shtepite, antaresia, antaresia_vitet, fondi,
   varrezat, harxhimet) at `powerbi/<name>.csv?celesi=…`, no login but secret key `KonfigurimiSistemit.celesi_powerbi`
   (create / regenerate / close); no phones/emails in them.

@@ -701,6 +701,10 @@ a:hover { text-decoration: underline; }
 .njoftime-kanalet a.aktiv { border-color: var(--gjelbër); background: var(--gjelbër-shumë-i-çelur); }
 .njoftim-progresi { height: 12px; background: var(--krem-errët); border-radius: 6px; overflow: hidden; }
 .njoftim-progresi div { height: 100%; background: var(--gjelbër); }
+.puna-borxh { white-space: nowrap; }
+.puna-borxh small { color: var(--tekst-dytësor); }
+.borxh-vite { font-weight: 700; color: #B45309; }
+.borxh-vite.shume { color: #C00000; }
 .rresht-prishur td { background: #FDECEC !important; color: var(--gabim); font-style: italic; }
 .fondi-bilanci .negativ { color: var(--gabim, #C0392B); }
 .puna-segment button.aktiv::before { content: '✓ '; }
