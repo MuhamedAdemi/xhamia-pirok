@@ -2005,18 +2005,18 @@ class BlloqetEMyftiniseBorxhlinjteTest(TestCase):
         r = self.client.post(reverse('blloqet') + '?viti=2026', {'veprimi': 'importo', 'skedari': skedari})
         self.assertContains(r, 'Parapamja: 3 blloqe')
         self.assertContains(r, 'Rreshti 5')
-        self.assertFalse(BllokuFaturave.objects.exists())     # asgjë pa konfirmim
+        self.assertEqual(BllokuFaturave.objects.count(), 1)    # vetëm 1394, i krijuar vetë nga pagesa
         self.client.post(reverse('blloqet') + '?viti=2026', {'veprimi': 'konfirmo'})
-        self.assertEqual(BllokuFaturave.objects.count(), 3)
+        self.assertEqual(BllokuFaturave.objects.count(), 3)    # 1394 u përditësua, s'u dyfishua
         from . import blloqet
         lista, pa_regjister = blloqet.rreshtat(2026)
         r1394 = next(x for x in lista if x['b'].blloku == '1394')
         self.assertEqual((r1394['totali'], r1394['app_nr'], r1394['app_totali'], r1394['para_totali']),
                          (Decimal('4280'), 1, Decimal('100'), Decimal('4180')))
-        r1395 = next(x for x in lista if x['b'].blloku == '1395')
-        self.assertEqual(r1395['burimi'], 'bosh')
+        self.assertNotIn('1395', [x['b'].blloku for x in lista])        # pa pagesa e pa shifra → te regjistri (rezervë)
+        self.assertIn('1395', [x['b'].blloku for x in blloqet.regjistri()['rezerve']])
         s = blloqet.statistika(lista)
-        self.assertEqual((s['antare'], s['totali'], s['blloqe'], s['dorezuar']), (124, Decimal('8347'), 3, 1))
+        self.assertEqual((s['antare'], s['totali'], s['blloqe'], s['dorezuar']), (124, Decimal('8347'), 2, 1))
         # data e dorëzimit shtohet më vonë
         b = BllokuFaturave.objects.get(blloku='1394')
         r = self.client.post(reverse('blloqet'), {'veprimi': 'ruaj', 'pk': b.pk, 'viti': 2026, 'nr_rendor': 2, 'blloku': '1394',
@@ -2052,3 +2052,68 @@ class BlloqetEMyftiniseBorxhlinjteTest(TestCase):
         teksti = '\n'.join(c.text for t in Document(BytesIO(r.content)).tables for row in t.rows for c in row.cells)
         self.assertIn('Agim Besim Gashi', teksti)       # emri i plotë
         self.assertNotIn('Dritan', teksti)              # ka vetëm 1 vit borxh
+
+
+class CikliIBllokutTest(TestCase):
+    """Blloku merret (rezervë) → mbushet me pagesa → mbyllet te nr i fundit → sugjerohet blloku i radhës → dorëzohet."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+        self.sh = Shtepia.objects.create(nr_shtepise='0001', emri_kryefamiljarit='Agim', mbiemri_kryefamiljarit='Gashi',
+                                         viti_fillimit_antaresise=2026)
+
+    def _paguaj(self, nr, shuma='50', monedha='EUR', blloku='1395'):
+        return self.client.post(reverse('shto_pagese_antaresia'), {
+            'blloku': blloku, 'nr_fatures': nr, 'shtepia': self.sh.pk, 'viti': 2026, 'viti_deri': 2026,
+            'data_pageses': '2026-11-20', 'shuma_hyrese': shuma, 'monedha': monedha, 'kursi': '61.5'}, follow=True)
+
+    def test_cikli(self):
+        from . import blloqet
+        from .models import BllokuFaturave
+        for blloku, nga, deri in (('1395', '046501', '046503'), ('1435', '046551', '046600')):
+            self.client.post(reverse('blloqet'), {'veprimi': 'merr', 'lloji': 'antaresia', 'blloku': blloku, 'nr_nga': nga,
+                                                  'nr_deri': deri, 'data_marrjes': '2026-11-01', 'shenime': ''})
+        b = BllokuFaturave.objects.get(blloku='1395')
+        self.assertEqual(blloqet.gjendja(b)['statusi'], 'rezerve')
+        self.assertContains(self.client.get(reverse('blloqet')), 'Në rezervë')
+        # forma sugjeron bllokun e parë në rezervë
+        r = self.client.get(reverse('shto_pagese_antaresia'))
+        self.assertEqual((r.context['form'].initial['blloku'], r.context['form'].initial['nr_fatures']), ('1395', '046501'))
+        self._paguaj('046501')
+        self.assertEqual(blloqet.gjendja(b)['statusi'], 'perdorim')
+        self.sh.viti_fillimit_antaresise = 2025
+        self.sh.save()
+        self.client.post(reverse('shto_pagese_antaresia'), {
+            'blloku': '1395', 'nr_fatures': '046502', 'shtepia': self.sh.pk, 'viti': 2025, 'viti_deri': 2025,
+            'data_pageses': '2026-11-21', 'shuma_hyrese': '3075', 'monedha': 'MKD', 'kursi': '61.5'})
+        Shtepia.objects.create(nr_shtepise='0002', emri_kryefamiljarit='Besim', mbiemri_kryefamiljarit='Hoxha')
+        sh2 = Shtepia.objects.get(nr_shtepise='0002')
+        r = self.client.post(reverse('shto_pagese_antaresia'), {
+            'blloku': '1395', 'nr_fatures': '046503', 'shtepia': sh2.pk, 'viti': 2026, 'viti_deri': 2026,
+            'data_pageses': '2026-11-22', 'shuma_hyrese': '70', 'monedha': 'EUR', 'kursi': '61.5'}, follow=True)
+        self.assertContains(r, 'Blloku 1395 u mbush')
+        self.assertContains(r, 'Pagesa e radhës: blloku 1435 nr 046551')
+        g = blloqet.gjendja(b)
+        self.assertEqual((g['statusi'], g['pagesa'], g['den'], g['eur']), ('mbushur', 3, Decimal('3075'), Decimal('120')))
+        r = self.client.get(reverse('shto_pagese_antaresia'))
+        self.assertEqual((r.context['form'].initial['blloku'], r.context['form'].initial['nr_fatures']), ('1435', '046551'))
+        # faqja e bllokut dhe evidenca PDF
+        r = self.client.get(reverse('blloku_detaje', args=[b.pk]))
+        self.assertContains(r, 'Dorëzimi në Myftini')
+        self.assertEqual(self.client.get(reverse('fletorja_bllokut') + '?lloji=antaresia&blloku=1395&eksporto=pdf').status_code, 200)
+        # dorëzimi: eurot u këmbyen, gjithsej den, 5%
+        self.client.post(reverse('blloku_detaje', args=[b.pk]), {
+            'veprimi': 'dorezo', 'data_dorezimit': '2026-12-02', 'kembimi_den': '7350', 'dorezuar_den': '10425',
+            'kthyer_den': '521', 'nr_nga': '046501', 'nr_deri': '046503', 'data_marrjes': '2026-11-01', 'shenime': ''})
+        b.refresh_from_db()
+        self.assertEqual((b.viti_i_listes, b.dorezuar_den, b.kthyer_den), (2026, Decimal('10425'), Decimal('521')))
+        lista, _ = blloqet.rreshtat(2026)
+        self.assertEqual([r['b'].blloku for r in lista], ['1395'])     # 1435 është ende në rezervë
+        self.assertEqual(blloqet.statistika(lista)['kthyer_den'], Decimal('521'))
+        # i dorëzuar në janar → lista e vitit tjetër
+        b.data_dorezimit = date(2027, 1, 5)
+        b.save()
+        self.assertEqual(b.viti_i_listes, 2027)
+        self.assertEqual(blloqet.rreshtat(2026)[0], [])

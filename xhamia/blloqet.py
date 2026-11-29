@@ -20,17 +20,98 @@ KOKA_EXCEL = ['Viti', 'Nr', 'Blloku', 'Data e marrjes', 'Data e dorëzimit', 'An
 
 
 def _app_sipas_bllokut(lloji):
-    """{blloku: Totali} i pagesave të regjistruara në aplikacion."""
+    """{blloku: Totali} i pagesave të regjistruara në aplikacion (me numrat dhe datat e faturave)."""
     totalet = defaultdict(Totali)
     for p in LLOJET[lloji][1].objects.exclude(blloku=''):
-        totalet[p.blloku].shto(p)
+        t = totalet[p.blloku]
+        t.shto(p)
+        if not hasattr(t, 'numrat'):
+            t.numrat, t.datat = set(), []
+        if str(p.nr_fatures).isdigit():
+            t.numrat.add(int(p.nr_fatures))
+        t.datat.append(p.data_pageses)
     return totalet
 
 
+def _numri(nr):
+    return int(nr) if str(nr or '').strip().isdigit() else None
+
+
+def gjendja(b, app=None, prishura=None):
+    """Gjendja e një blloku: 'rezerve' (i marrë, pa pagesa) → 'perdorim' → 'mbushur' (te numri i fundit,
+    ose mbyllur me dorë) → 'dorezuar'. Kthen dict me numrat e përdorur / që mungojnë dhe numrin e radhës."""
+    a = app if app is not None else (_app_sipas_bllokut(b.lloji).get(b.blloku) or Totali())
+    numrat = set(getattr(a, 'numrat', set()))
+    if prishura is None:
+        prishura = {int(n) for n in FaturaEPrishur.objects.filter(lloji=b.lloji, blloku=b.blloku)
+                    .values_list('nr_fatures', flat=True) if str(n).isdigit()}
+    nga, deri = _numri(b.nr_nga), _numri(b.nr_deri)
+    te_zena = numrat | prishura
+    mungojne, gjithsej = [], None
+    if nga is not None and deri is not None and deri >= nga:
+        gjithsej = deri - nga + 1
+        mungojne = [n for n in range(nga, deri + 1) if n not in te_zena]
+    elif te_zena:
+        mungojne = [n for n in range(min(te_zena), max(te_zena) + 1) if n not in te_zena]
+    i_mbushur = bool(b.mbyllur_me) or (gjithsej is not None and not mungojne)
+    if b.data_dorezimit:
+        statusi = 'dorezuar'
+    elif i_mbushur:
+        statusi = 'mbushur'
+    elif a.nr:
+        statusi = 'perdorim'
+    else:
+        statusi = 'rezerve'
+    gjatesia = max(len(b.nr_nga or ''), len(b.nr_deri or ''), 6)
+    i_radhes = None
+    if statusi in ('rezerve', 'perdorim'):
+        kandidat = (max(te_zena) + 1) if te_zena else nga
+        if kandidat is not None and (deri is None or kandidat <= deri):
+            i_radhes = str(kandidat).zfill(gjatesia)
+    datat = getattr(a, 'datat', [])
+    return {
+        'statusi': statusi, 'pagesa': a.nr, 'gjithsej': gjithsej, 'te_zena': len(te_zena), 'prishura': len(prishura),
+        'mungojne': [str(n).zfill(gjatesia) for n in mungojne], 'i_radhes': i_radhes,
+        'e_para': min(datat) if datat else None, 'e_fundit': max(datat) if datat else None,
+        'den': a.shumat.get('MKD', ZERO), 'eur': a.shumat.get('EUR', ZERO), 'chf': a.shumat.get('CHF', ZERO),
+        'usd': a.shumat.get('USD', ZERO), 'totali': a.eur,
+    }
+
+
+STATUSET = {'rezerve': '📦 Në rezervë', 'perdorim': '✍️ Në përdorim', 'mbushur': '✅ I mbushur — për dorëzim',
+            'dorezuar': '📤 I dorëzuar'}
+
+
+def regjistri(lloji=None):
+    """Blloqet e padorëzuara (rezervë / në përdorim / të mbushura), për krye të faqes — të gjitha llojet."""
+    filtri = {'data_dorezimit__isnull': True}
+    if lloji:
+        filtri['lloji'] = lloji
+    app = {l: _app_sipas_bllokut(l) for l in ('antaresia', 'varrezat', 'fondi')}
+    grupet = {k: [] for k in ('rezerve', 'perdorim', 'mbushur')}
+    for b in BllokuFaturave.objects.filter(**filtri).order_by('data_marrjes', 'pk'):
+        if b.ka_liste and not app[b.lloji].get(b.blloku):
+            continue   # bllok i vjetër nga lista në letër (pa pagesa në aplikacion) — s'është në rezervë
+        g = gjendja(b, app[b.lloji].get(b.blloku) or Totali())
+        grupet[g['statusi']].append({'b': b, 'g': g})
+    return grupet
+
+
+def blloku_i_radhes(lloji, blloku_aktual=None):
+    """Kur blloku aktual mbushet: blloku tjetër në rezervë i atij lloji (më i hershmi i marrë) dhe nr i parë."""
+    for b in BllokuFaturave.objects.filter(lloji=lloji, data_dorezimit__isnull=True, mbyllur_me__isnull=True).exclude(
+            blloku=blloku_aktual or '').order_by('data_marrjes', 'pk'):
+        g = gjendja(b)
+        if g['statusi'] in ('rezerve', 'perdorim') and not b.ka_liste:
+            return b, g['i_radhes'] or b.nr_nga
+    return None, None
+
+
 def rreshtat(viti, lloji='antaresia'):
-    """Rreshtat e listës së një viti + blloqet që kanë pagesa në aplikacion por s'janë në listë (`pa_regjister`)."""
+    """Rreshtat e listës së një viti (viti i shkruar, ose sipas dorëzimit) + blloqet me pagesa pa rresht (`pa_regjister`)."""
     app = _app_sipas_bllokut(lloji)
-    blloqet = list(BllokuFaturave.objects.filter(lloji=lloji, viti=viti))
+    blloqet = [b for b in BllokuFaturave.objects.filter(lloji=lloji) if b.viti_i_listes == viti]
+    blloqet.sort(key=lambda b: (b.nr_rendor is None, b.nr_rendor or 0, b.data_dorezimit or date.max, b.data_marrjes or date.max, b.pk))
     te_gjitha_ne_liste = set(BllokuFaturave.objects.filter(lloji=lloji).values_list('blloku', flat=True))
     prishura = defaultdict(int)
     for b in FaturaEPrishur.objects.filter(lloji=lloji).values_list('blloku', flat=True):
@@ -38,6 +119,8 @@ def rreshtat(viti, lloji='antaresia'):
     lista = []
     for i, b in enumerate(blloqet, 1):
         a = app.get(b.blloku) or Totali()
+        if not b.ka_liste and not a.nr and not b.data_dorezimit:
+            continue   # bllok në rezervë — del te regjistri, jo te lista e vitit
         app_den, app_eur, app_tot = a.shumat.get('MKD', ZERO), a.shumat.get('EUR', ZERO), a.eur
         if b.ka_liste:
             antare, den, eur = b.antare or 0, b.shuma_den or ZERO, b.shuma_eur or ZERO
@@ -45,13 +128,13 @@ def rreshtat(viti, lloji='antaresia'):
         else:
             antare, den, eur, totali = a.nr, app_den, app_eur, app_tot
         lista.append({
-            'b': b, 'nr': b.nr_rendor or i, 'antare': antare, 'den': den, 'eur': eur, 'totali': totali,
+            'b': b, 'nr': b.nr_rendor or len(lista) + 1, 'antare': antare, 'den': den, 'eur': eur, 'totali': totali,
             'app_nr': a.nr, 'app_den': app_den, 'app_eur': app_eur, 'app_totali': app_tot,
             'para_nr': max(0, antare - a.nr) if b.ka_liste else 0,
             'para_totali': (totali - app_tot) if b.ka_liste else ZERO,
             'burimi': ('liste_app' if a.nr else 'liste') if b.ka_liste else ('app' if a.nr else 'bosh'),
             'dite': (b.data_dorezimit - b.data_marrjes).days if b.data_marrjes and b.data_dorezimit else None,
-            'prishura': prishura.get(b.blloku, 0),
+            'prishura': prishura.get(b.blloku, 0), 'g': gjendja(b, a),
         })
     pa_regjister = sorted(
         ({'blloku': k, 'nr': t.nr, 'totali': t.eur} for k, t in app.items() if k not in te_gjitha_ne_liste),
@@ -77,12 +160,15 @@ def statistika(lista):
         'app_nr': sum(r['app_nr'] for r in lista), 'app_totali': sum((r['app_totali'] for r in lista), ZERO),
         'para_totali': sum((r['para_totali'] for r in lista), ZERO),
         'mujore': [float(m) for m in mujore],
+        'dorezuar_den': sum((r['b'].dorezuar_den or ZERO for r in lista), ZERO),
+        'kthyer_den': sum((r['b'].kthyer_den or ZERO for r in lista), ZERO),
+        'kembimi_den': sum((r['b'].kembimi_den or ZERO for r in lista), ZERO),
     }
 
 
 def krahasimi_i_viteve(lloji='antaresia'):
     """[{'viti', 'totali', 'antare', 'blloqe'}] për të gjitha vitet që kanë listë."""
-    vitet = sorted(set(BllokuFaturave.objects.filter(lloji=lloji).values_list('viti', flat=True)))
+    vitet = sorted({b.viti_i_listes for b in BllokuFaturave.objects.filter(lloji=lloji)})
     dalje = []
     for v in vitet:
         s = statistika(rreshtat(v, lloji)[0])
@@ -168,6 +254,8 @@ def ruaj_importin(rreshtat_e_lexuar, lloji='antaresia'):
         else:
             kerkimi['blloku'] = r['blloku']
         b = BllokuFaturave.objects.filter(**kerkimi).first()
+        if b is None:   # blloku që u krijua vetë nga pagesat (pa vit) merr të dhënat e listës
+            b = BllokuFaturave.objects.filter(lloji=lloji, blloku=r['blloku'], viti__isnull=True).first()
         if b is None:
             BllokuFaturave.objects.create(lloji=lloji, **r)
             reja += 1

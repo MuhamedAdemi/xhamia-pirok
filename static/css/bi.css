@@ -92,6 +92,12 @@
 .bi-tm:hover { filter: brightness(1.06); }
 .bi-tm-e { font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bi-tm-v { font-size: 12px; opacity: .92; margin-top: 2px; white-space: nowrap; }
+.reg-bllok { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 10px; text-decoration: none; color: inherit; }
+.reg-bllok:hover { background: #f4f3ef; }
+.reg-nr { font-size: 18px; font-weight: 800; min-width: 58px; color: var(--bi-ink); font-variant-numeric: tabular-nums; }
+.reg-info { flex: 1; font-size: 13px; color: var(--bi-ink2); line-height: 1.4; }
+.reg-info small { color: var(--bi-muted); }
+.reg-shigjeta { color: var(--bi-muted); font-size: 20px; }
 .bi-bosh { padding: 30px 10px; text-align: center; color: var(--bi-muted); font-size: 13px; }
 
 .bi-tip { position: fixed; z-index: 1000; display: none; pointer-events: none; background: #fff; border: 1px solid rgba(11,11,11,.12);

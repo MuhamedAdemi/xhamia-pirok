@@ -747,15 +747,27 @@ class BllokuFaturave(models.Model):
     shkruara para aplikacionit; pagesat e regjistruara në aplikacion llogariten veç (shih xhamia/blloqet.py)."""
     LLOJI_CHOICES = [('antaresia', 'Antarësia'), ('varrezat', 'Varrezat'), ('fondi', 'Fondi')]
     lloji = models.CharField(max_length=10, choices=LLOJI_CHOICES, default='antaresia', verbose_name='Lloji')
-    viti = models.PositiveSmallIntegerField(verbose_name='Viti i raportit')
+    # Viti i listës: bosh = sipas datës së dorëzimit (i dorëzuar deri më 31.12 → ai vit; i padorëzuar → viti aktual).
+    # Listat e vjetra të importuara e kanë vitin të shkruar siç ishte në letër.
+    viti = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='Viti i listës (bosh = sipas dorëzimit)')
     nr_rendor = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='Nr. në listë')
     blloku = models.CharField(max_length=10, verbose_name='Blloku')
+    nr_nga = models.CharField(max_length=30, blank=True, verbose_name='Fatura e parë (nr)')
+    nr_deri = models.CharField(max_length=30, blank=True, verbose_name='Fatura e fundit (nr)')
     data_marrjes = models.DateField(null=True, blank=True, verbose_name='Data kur u mor')
+    mbyllur_me = models.DateField(null=True, blank=True, verbose_name='Mbyllur me dorë më')
     data_dorezimit = models.DateField(null=True, blank=True, verbose_name='Data kur u dorëzua')
     antare = models.PositiveIntegerField(null=True, blank=True, verbose_name='Antarë (sipas listës)')
     shuma_den = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name='Shuma den (sipas listës)')
     shuma_eur = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name='Shuma € (sipas listës)')
     totali_eur = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True, verbose_name='Totali € (sipas listës)')
+    # Dorëzimi në Myftini: eurot këmbehen në den te këmbimorja, dorëzohet gjithçka në den; Myftinia kthen 5%
+    kembimi_den = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                      verbose_name='Eurot u bënë (den, te këmbimorja)')
+    dorezuar_den = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                       verbose_name='Gjithsej u dorëzuan (den)')
+    kthyer_den = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                     verbose_name='Na u kthyen (5%, den)')
     shenime = models.CharField(max_length=300, blank=True, verbose_name='Shënime')
     krijuar_me = models.DateTimeField(auto_now_add=True)
 
@@ -770,6 +782,12 @@ class BllokuFaturave(models.Model):
     @property
     def ka_liste(self):
         return any(v is not None for v in (self.antare, self.shuma_den, self.shuma_eur, self.totali_eur))
+
+    @property
+    def viti_i_listes(self):
+        if self.viti:
+            return self.viti
+        return self.data_dorezimit.year if self.data_dorezimit else timezone.localdate().year
 
 
 class Njoftim(models.Model):
@@ -796,3 +814,19 @@ class Njoftim(models.Model):
 
     def __str__(self):
         return f'{self.get_kanali_display()} — {self.titulli}'
+
+
+# ─── Blloku krijohet vetë kur regjistrohet pagesa e parë me një bllok të ri ────────────────────────────
+from django.db.models.signals import post_save  # noqa: E402
+
+_LLOJI_I_BLLOKUT = {'PagesaAntaresia': 'antaresia', 'PagesaVarrezave': 'varrezat', 'PagesaFondi': 'fondi'}
+
+
+def _krijo_bllokun(sender, instance, created, **kwargs):
+    lloji = _LLOJI_I_BLLOKUT.get(sender.__name__)
+    if lloji and instance.blloku and not BllokuFaturave.objects.filter(lloji=lloji, blloku=instance.blloku).exists():
+        BllokuFaturave.objects.create(lloji=lloji, blloku=instance.blloku, shenime='Krijuar vetë nga pagesa e parë')
+
+
+for _model in (PagesaAntaresia, PagesaVarrezave, PagesaFondi):
+    post_save.connect(_krijo_bllokun, sender=_model, dispatch_uid=f'blloku_{_model.__name__}')

@@ -98,6 +98,7 @@ urlpatterns = [
     path('njoftime/', views.njoftimet_faqja, name='njoftimet'),
     path('powerbi/', views.powerbi_faqja, name='powerbi'),
     path('blloqet/', views.blloqet_faqja, name='blloqet'),
+    path('blloqet/<int:pk>/', views.blloku_detaje, name='blloku_detaje'),
     path('powerbi/<str:emri>.csv', views.powerbi_csv, name='powerbi_csv'),
     path('njoftime/<int:pk>/', views.njoftimi, name='njoftimi'),
     path('letrat/', views.letrat_borxh, name='letrat_borxh'),

@@ -1,0 +1,128 @@
+{% extends 'base.html' %}
+{% load static shumat widget_tweaks %}
+{% block titulli %}Blloku {{ b.blloku }} — Xhamia Pirok{% endblock %}
+{% block stile %}<link rel="stylesheet" href="{% static 'css/bi.css' %}">{% endblock %}
+
+{% block kontent %}
+<div class="page-header">
+  <div class="flex items-center gap-3">
+    <a href="{% url 'blloqet' %}?lloji={{ b.lloji }}&viti={{ b.viti_i_listes }}" class="btn-dytësor btn-sm">← Blloqet</a>
+    <div>
+      <h2>📦 Blloku {{ b.blloku }} — {{ b.get_lloji_display }}</h2>
+      <p>{{ statusi }}{% if b.nr_nga %} · faturat {{ b.nr_nga }}–{{ b.nr_deri }}{% endif %}{% if b.data_marrjes %} · marrë më {{ b.data_marrjes|date:"d.m.Y" }}{% endif %}
+        {% if b.data_dorezimit %} · dorëzuar më {{ b.data_dorezimit|date:"d.m.Y" }} (lista e {{ b.viti_i_listes }}){% endif %}</p>
+    </div>
+  </div>
+  <div class="flex gap-3" style="white-space:nowrap;">
+    <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}&eksporto=pdf" class="btn-kryesor">🖨️ Evidenca për Myftininë (PDF)</a>
+    <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}&eksporto=excel" class="btn-dytësor">📊 Excel</a>
+  </div>
+</div>
+
+<div class="bi-faqja">
+  <div class="bi-kpi-rreshti">
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Pagesa</div>
+      <div class="bi-kpi-vlera">{{ g.pagesa }}{% if g.gjithsej %} <small>/ {{ g.gjithsej }} fatura</small>{% endif %}</div>
+      {% if g.gjithsej %}<div class="bi-shiriti" style="height:8px; background:#f0efec; border-radius:999px; overflow:hidden; margin-top:8px;">
+        <div style="height:100%; width:{% widthratio g.te_zena g.gjithsej 100 %}%; background:#2a78d6;"></div></div>{% endif %}
+      <div class="bi-kpi-nen">{% if g.prishura %}❌ {{ g.prishura }} të prishura · {% endif %}{% if g.i_radhes %}e radhës: nr {{ g.i_radhes }}{% elif g.statusi == 'mbushur' %}blloku është i mbushur{% endif %}</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Denarë (në dorë)</div><div class="bi-kpi-vlera">{{ g.den|shuma:"MKD"|default:"0 den" }}</div>
+      <div class="bi-kpi-nen">pagesat në den</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Euro (për këmbim)</div><div class="bi-kpi-vlera">{{ g.eur|shuma:"EUR"|default:"0 €" }}</div>
+      <div class="bi-kpi-nen">{% if g.chf %}+ {{ g.chf|shuma:"CHF" }} {% endif %}{% if g.usd %}+ {{ g.usd|shuma:"USD" }} {% endif %}— këmbehen te këmbimorja</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Gjithsej (në €)</div><div class="bi-kpi-vlera">{{ g.totali|euro }}</div>
+      <div class="bi-kpi-nen">{% if g.e_para %}pagesat nga {{ g.e_para|date:"d.m.Y" }} deri {{ g.e_fundit|date:"d.m.Y" }}{% endif %}</div></div>
+  </div>
+
+  {% if g.mungojne %}
+  <div class="njoftim paralajmërim" style="margin-bottom:16px;">⚠️ Numra pa pagesë në këtë bllok: <strong>{{ g.mungojne|join:", " }}</strong>
+    — regjistrojini, ose nëse janë prishur, shënojini te <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}">Fletorja e bllokut</a>.</div>
+  {% endif %}
+
+  <div class="bi-rrjeta bi-r-2">
+    <section class="bi-karta">
+      <header><div><h5>📤 Dorëzimi në Myftini</h5>
+        <span class="bi-shenim">1) Printoni evidencën · 2) këmbeni eurot · 3) dorëzoni bllokun me 3 kopjet dhe paratë · 4) shënoni këtu.</span></div></header>
+      {% if b.data_dorezimit %}
+      <div class="bi-zekati">
+        <div><small>Eurot u bënë</small><strong>{{ b.kembimi_den|shuma:"MKD"|default:"—" }}</strong>{% if kursi %}<small>kursi {{ kursi|floatformat:2 }} den/€</small>{% endif %}</div>
+        <div><small>U dorëzuan gjithsej</small><strong>{{ b.dorezuar_den|shuma:"MKD"|default:"—" }}</strong></div>
+        <div><small>Na u kthyen (5%)</small><strong>{{ b.kthyer_den|shuma:"MKD"|default:"—" }}</strong>{% if neto_den %}<small>neto: {{ neto_den|shuma:"MKD" }}</small>{% endif %}</div>
+      </div>
+      {% endif %}
+      {% if mund %}
+      <form method="post" id="formaDorezimi">
+        {% csrf_token %}<input type="hidden" name="veprimi" value="dorezo">
+        <div class="grid-2">
+          <div class="forma-grup"><label>📅 Data e dorëzimit</label>{% render_field form.data_dorezimit %}</div>
+          <div class="forma-grup"><label>💱 Eurot ({{ g.eur|shuma:"EUR"|default:"0 €" }}) u bënë, den</label>{% render_field form.kembimi_den id="kembimi" placeholder="sa den dha këmbimorja" %}</div>
+          <div class="forma-grup"><label>💰 Gjithsej u dorëzuan, den</label>{% render_field form.dorezuar_den id="dorezuar" %}
+            <p class="ndihma">den në dorë {{ g.den|shuma:"MKD"|default:"0 den" }} + eurot e këmbyera</p></div>
+          <div class="forma-grup"><label>↩️ Na u kthyen (5%), den</label>{% render_field form.kthyer_den id="kthyer" %}
+            <p class="ndihma" id="sugjerimi5"></p></div>
+          <div class="forma-grup"><label>Fatura e parë (nr)</label>{% render_field form.nr_nga inputmode="numeric" %}</div>
+          <div class="forma-grup"><label>Fatura e fundit (nr)</label>{% render_field form.nr_deri inputmode="numeric" %}</div>
+          <div class="forma-grup"><label>Data kur u mor</label>{% render_field form.data_marrjes %}</div>
+          <div class="forma-grup"><label>Shënime</label>{% render_field form.shenime %}</div>
+        </div>
+        {% for e in form.non_field_errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}
+        <p class="ndihma">Pas datës së dorëzimit, blloku hyn te lista e atij viti (deri më 31.12; më vonë → viti tjetër).</p>
+        <button type="submit" class="btn-kryesor">💾 Ruaj</button>
+      </form>
+      {% if not b.data_dorezimit %}
+      <form method="post" style="margin-top:10px;">{% csrf_token %}
+        {% if b.mbyllur_me %}<input type="hidden" name="veprimi" value="hap"><button class="btn-dytësor btn-sm">↩️ Rihape bllokun (nuk është mbushur)</button>
+        {% else %}<input type="hidden" name="veprimi" value="mbyll"><button class="btn-dytësor btn-sm" title="Kur s'është shënuar numri i fundit i bllokut">✅ Shëno bllokun si të mbushur</button>{% endif %}
+      </form>
+      {% endif %}
+      {% endif %}
+    </section>
+
+    <section class="bi-karta">
+      <header><div><h5>🧾 Pagesat e bllokut — kush dhe sa</h5><span class="bi-shenim">sipas numrit të faturës</span></div>
+        <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}" class="btn-dytësor btn-sm">Fletorja e bllokut</a></header>
+      <div style="max-height:520px; overflow:auto;">
+        <table class="tabela-xhami" style="font-size:13px;">
+          <thead><tr><th>Nr. fat.</th><th>Emri</th><th>Data</th><th class="djathtas">Den</th><th class="djathtas">€</th></tr></thead>
+          <tbody>
+            {% for r in pagesat %}
+            <tr{% if r.prishur %} class="rresht-prishur"{% endif %}>
+              <td>{{ r.nr_fatures }}</td>
+              <td>{% if r.prishur %}❌ {{ r.emri }}{% else %}<a href="{{ r.pagese.get_absolute_url }}">{{ r.emri }}</a>{% endif %}</td>
+              <td class="tekst-dytësor">{{ r.data|date:"d.m.y" }}</td>
+              <td class="djathtas">{{ r.shumat.MKD|shuma:"MKD" }}</td>
+              <td class="djathtas">{{ r.shumat.EUR|shuma:"EUR" }}{% if r.shumat.CHF %} {{ r.shumat.CHF|shuma:"CHF" }}{% endif %}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" style="text-align:center; padding:24px; color:var(--tekst-dytësor);">Asnjë pagesë ende me këtë bllok.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+
+{% block skripte %}
+<script>
+(function () {
+  // Ndihmë gjatë dorëzimit: gjithsej = den në dorë + eurot e këmbyera; 5% sugjerohet nga gjithsej
+  var denNeDore = {{ g.den|stringformat:"s" }};
+  var kembimi = document.getElementById('kembimi'), dorezuar = document.getElementById('dorezuar'), kthyer = document.getElementById('kthyer');
+  var sugj = document.getElementById('sugjerimi5');
+  if (!kembimi) return;
+  var preku = !!dorezuar.value;
+  dorezuar.addEventListener('input', function () { preku = true; rifresko(); });
+  kembimi.addEventListener('input', function () {
+    if (!preku && kembimi.value) dorezuar.value = (denNeDore + parseFloat(kembimi.value || 0)).toFixed(2);
+    rifresko();
+  });
+  function rifresko() {
+    var gj = parseFloat(dorezuar.value || 0);
+    sugj.textContent = gj ? ('5% e ' + gj.toLocaleString('de-DE') + ' den = ' + Math.round(gj * 0.05).toLocaleString('de-DE') + ' den') : '';
+  }
+  rifresko();
+})();
+</script>
+{% endblock %}

@@ -27,3 +27,9 @@ def shuma(vlera, monedha='EUR'):
     if not vlera:
         return ''
     return formato_shumen(Decimal(vlera), monedha)
+
+
+@register.filter
+def get_item(fjalori, celesi):
+    """{{ dict|get_item:"çelësi" }}"""
+    return (fjalori or {}).get(celesi)

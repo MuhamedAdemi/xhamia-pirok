@@ -174,10 +174,22 @@ class ShumaMonedhaMixin(forms.Form):
 
 
 def sugjero_faturen(model):
-    """Faturat e bllokut të BFI-së janë njëra pas tjetrës — sugjero bllokun e fundit dhe numrin pasues."""
+    """Faturat e bllokut të BFI-së janë njëra pas tjetrës — sugjero bllokun e fundit dhe numrin pasues.
+    Kur ai bllok është mbushur (numri i fundit i regjistrit të blloqeve) ose dorëzuar: blloku i radhës në rezervë."""
+    from . import blloqet
+    lloji = {'PagesaAntaresia': 'antaresia', 'PagesaVarrezave': 'varrezat', 'PagesaFondi': 'fondi'}.get(model.__name__)
     for blloku, nr in model.objects.order_by('-data_regjistrimit').values_list('blloku', 'nr_fatures')[:20]:
         if nr and nr.isdigit():
+            b = BllokuFaturave.objects.filter(lloji=lloji, blloku=blloku).first() if lloji else None
+            if b is not None and blloqet.gjendja(b)['statusi'] in ('mbushur', 'dorezuar'):
+                tjetri, nr_i_radhes = blloqet.blloku_i_radhes(lloji, blloku)
+                if tjetri:
+                    return tjetri.blloku, nr_i_radhes or ''
             return blloku, str(int(nr) + 1).zfill(len(nr))
+    if lloji:   # pagesa e parë fare: blloku i parë në rezervë
+        tjetri, nr_i_radhes = blloqet.blloku_i_radhes(lloji)
+        if tjetri:
+            return tjetri.blloku, nr_i_radhes or ''
     return '', ''
 
 
@@ -566,3 +578,35 @@ class BllokuFaturaveForm(forms.ModelForm):
             'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
             'data_dorezimit': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
         }
+
+
+class BllokMarrjaForm(forms.ModelForm):
+    """Bllok i ri i marrë nga Myftinia: për çka (antarësi / varreza / fond), numri, faturat nga–deri, data."""
+
+    class Meta:
+        model = BllokuFaturave
+        fields = ['lloji', 'blloku', 'nr_nga', 'nr_deri', 'data_marrjes', 'shenime']
+        widgets = {'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
+        labels = {'lloji': 'Për çka është', 'blloku': 'Nr. i bllokut'}
+
+    def clean(self):
+        cd = super().clean()
+        nga, deri = cd.get('nr_nga') or '', cd.get('nr_deri') or ''
+        if (nga and not nga.isdigit()) or (deri and not deri.isdigit()):
+            raise forms.ValidationError('Numrat e faturave shkruhen vetëm me shifra (p.sh. 046436).')
+        if nga and deri and int(deri) < int(nga):
+            self.add_error('nr_deri', 'Fatura e fundit duhet të jetë pas së parës.')
+        blloku = cd.get('blloku')
+        if blloku and not self.instance.pk and BllokuFaturave.objects.filter(lloji=cd.get('lloji'), blloku=blloku).exists():
+            self.add_error('blloku', 'Ky bllok është regjistruar tashmë — hapeni nga lista.')
+        return cd
+
+
+class BllokDorezimiForm(forms.ModelForm):
+    """Dorëzimi në Myftini: data, sa den u bënë eurot te këmbimorja, sa u dorëzuan gjithsej, sa u kthyen (5%)."""
+
+    class Meta:
+        model = BllokuFaturave
+        fields = ['data_dorezimit', 'kembimi_den', 'dorezuar_den', 'kthyer_den', 'nr_nga', 'nr_deri', 'data_marrjes', 'shenime']
+        widgets = {'data_dorezimit': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                   'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}

@@ -143,6 +143,13 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   year vs year), yearly coverage table, PDF (+ payments of each block) / Excel. The Excel with the 2025/2026 lists lives
   outside the repo (user's Desktop folder `xhamiapirok`). Coverage stats rule: a house that paid a later year counts as
   paid for all earlier years (`analiza.antaresia` mbulimi).
+- **Block life cycle** (`blloqet.gjendja`): taken → "rezerve" (registered with lloji, nr, first/last invoice nr, date
+  taken) → "perdorim" (has app payments) → "mbushur" (all numbers in range used/spoiled, or closed by hand) → "dorezuar"
+  (date handed in + den from exchanging the € + total den handed in + 5% returned, page `blloqet/<pk>/`). A block is
+  auto-created (post_save) when the first payment uses a new block nr. Payment forms suggest the next reserve block when
+  the current one is full; the payment message announces "Blloku X u mbush … Pagesa e radhës: blloku Y". Year of the list =
+  `viti` if typed (old imported lists) else year of handing in (undelivered → current year). Block PDF ("Evidenca për
+  Myftininë", `raporti.blloku_pdf`) ends with totals den / € for exchange, exchange/5% lines and signatures.
 - Antarësia list (Puna e përditshme) has a **Borxh** column (years + €), a "Borxh 1+/2+/3+/5+ vite" filter and
   "📄 Word: borxhlinjtë" (`borxhlinjte_word`: full name "Emri Prindi Mbiemri", phone, paid up to, years, debt).
 - **Power BI** (`xhamia/powerbi.py`, page `powerbi/`, admin): CSV tables (shtepite, antaresia, antaresia_vitet, fondi,
