@@ -530,7 +530,7 @@ def blloku_pdf(blloku, lloji='antaresia'):
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
+    from reportlab.platypus import KeepTogether, LongTable, Paragraph, SimpleDocTemplate, Spacer, TableStyle
 
     rreshtat, totali, mungojne = fletorja_e_bllokut(blloku, lloji)
     emri_llojit = LLOJET[lloji][0]
@@ -545,8 +545,10 @@ def blloku_pdf(blloku, lloji='antaresia'):
             te_prishura.append(len(te_dhenat))
         te_dhenat.append([r['nr'], r['emri'][:34], r['nr_fatures'], r['data'].strftime('%d.%m.%y')]
                          + [_shuma_pdf(r['shumat'][m], m) for m in monedhat] + [r['pershkrimi'][:24]])
+    # sa vite antarësie / varrezash u paguan gjithsej (2025–2026 = 2 vite), pa marrë parasysh cilat vite
+    vite = sum(r['pagese'].nr_viteve for r in rreshtat if r.get('pagese') is not None and hasattr(r['pagese'], 'nr_viteve'))
     te_dhenat.append(['', f'TOTALI · {totali.nr} pagesa', '', ''] + [_shuma_pdf(totali.shumat[m], m) for m in monedhat]
-                     + [_shuma_pdf(totali.eur, 'EUR') + ' gjithsej'])
+                     + [f'{vite} vite' if lloji != 'fondi' else _shuma_pdf(totali.eur, 'EUR')])
     kol_shuma = 4
     gjeresite = [1.0, 6.2, 1.8, 1.8] + [2.1] * len(monedhat) + [3.6]
     stili = [
@@ -561,7 +563,7 @@ def blloku_pdf(blloku, lloji='antaresia'):
         ('BACKGROUND', (0, -1), (-1, -1), colors.HexColor('#F6B26B')),
         ('FONT', (0, -1), (-1, -1), 'Helvetica-Bold', 10),
         ('TEXTCOLOR', (0, -1), (-1, -1), colors.HexColor('#9C0006')),
-        ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ('TOPPADDING', (0, 0), (-1, -1), 2), ('BOTTOMPADDING', (0, 0), (-1, -1), 2),
     ]
     for i in te_prishura:   # faturat e prishura: me të kuqe
         stili += [('TEXTCOLOR', (0, i), (-1, i), colors.HexColor('#C00000')),
@@ -569,20 +571,24 @@ def blloku_pdf(blloku, lloji='antaresia'):
     tabela = LongTable(te_dhenat, colWidths=[g * cm for g in gjeresite], repeatRows=1)
     tabela.setStyle(TableStyle(stili))
 
-    titulli = ParagraphStyle('t', fontName='Helvetica-Bold', fontSize=15, alignment=TA_CENTER)
+    titulli = ParagraphStyle('t', fontName='Helvetica-Bold', fontSize=15, leading=19, alignment=TA_CENTER)
     nen = ParagraphStyle('n', fontName='Helvetica', fontSize=9, alignment=TA_CENTER, textColor=colors.HexColor('#555555'))
     vargu = f'nr {rreshtat[0]["nr_fatures"]} – {rreshtat[-1]["nr_fatures"]}' if rreshtat else 'pa pagesa'
     pjeset = [Paragraph(f'{emri_llojit.upper()} — BLLOKU {blloku}', titulli), Spacer(1, 3),
-              Paragraph(f'Xhamia Pirok · {vargu} · {totali.nr} pagesa', nen), Spacer(1, 8), tabela]
+              Paragraph(f'Xhamia Pirok · {vargu} · {totali.nr} pagesa', nen), Spacer(1, 6), tabela]
     if mungojne:
         pjeset += [Spacer(1, 8), Paragraph('Numrat që mungojnë (anuluar / pa regjistruar): ' + ', '.join(mungojne),
                                            ParagraphStyle('m', fontName='Helvetica', fontSize=8.5))]
     # Përmbledhja për dorëzim në Myftini (nga regjistri i blloqeve) + vendi për nënshkrime
     b = BllokuFaturave.objects.filter(lloji=lloji, blloku=blloku).first()
-    st = ParagraphStyle('p', fontName='Helvetica', fontSize=10, leading=15)
+    st = ParagraphStyle('p', fontName='Helvetica', fontSize=10, leading=16)
+    kembimi_bosh = ' → u bënë: ________________ den' if totali.shumat['EUR'] and not (b and b.kembimi_den) else ''
     rreshtat_p = [f'<b>Për dorëzim:</b> {_shuma_pdf(totali.shumat["MKD"], "MKD") or "0 den"} në dorë · '
-                  f'{_shuma_pdf(totali.shumat["EUR"], "EUR") or "0 €"} për këmbim'
+                  f'{_shuma_pdf(totali.shumat["EUR"], "EUR") or "0 €"} për këmbim{kembimi_bosh}'
                   + ''.join(f' · {_shuma_pdf(totali.shumat[m], m)}' for m in ('CHF', 'USD') if totali.shumat[m])]
+    if lloji != 'fondi':
+        rreshtat_p.append(f'Vite të paguara gjithsej: <b>{vite}</b> (në {totali.nr} pagesa) · '
+                          f'vlera gjithsej {_shuma_pdf(totali.eur, "EUR")}')
     if b is not None:
         if b.data_marrjes or b.nr_nga:
             rreshtat_p.append(f'Blloku u mor më {b.data_marrjes.strftime("%d.%m.%Y") if b.data_marrjes else "—"}'
@@ -594,12 +600,12 @@ def blloku_pdf(blloku, lloji='antaresia'):
             rreshtat_p.append(f'<b>Gjithsej u dorëzuan: {_shuma_pdf(b.dorezuar_den, "MKD")}</b>'
                               + (f' · na u kthyen (5%): {_shuma_pdf(b.kthyer_den, "MKD")}' if b.kthyer_den else ''))
         rreshtat_p.append(f'Data e dorëzimit: {b.data_dorezimit.strftime("%d.%m.%Y") if b.data_dorezimit else "____________"}')
-    pjeset += [Spacer(1, 12)] + [Paragraph(t, st) for t in rreshtat_p]
+    pjeset += [Spacer(1, 8)] + [Paragraph(t, st) for t in rreshtat_p]
     nenshkrimet = LongTable([['Dorëzoi (Xhamia Pirok)', '', 'Pranoi (Myftinia)'], ['', '', ''],
                              ['______________________', '', '______________________']], colWidths=[7 * cm, 3.6 * cm, 7 * cm])
     nenshkrimet.setStyle(TableStyle([('FONT', (0, 0), (-1, -1), 'Helvetica', 9.5), ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                                     ('TOPPADDING', (0, 1), (-1, 1), 16)]))
-    pjeset += [Spacer(1, 18), nenshkrimet]
+                                     ('TOPPADDING', (0, 1), (-1, 1), 12)]))
+    pjeset += [Spacer(1, 10), KeepTogether([nenshkrimet])]
 
     def fundi(canvas, doc):
         canvas.saveState()
