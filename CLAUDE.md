@@ -160,7 +160,9 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
 - `xhamia/word.py` — Word documents: ledger (A4) and "Informim" debt letters (2 per A4 page).
 - `xhamia/evidenca.py` — statistics by first letter of the name (A, B, … I-Y, L-LL, SH, XH, Z):
   members / paid / unpaid / gratis per chosen year, PDF.
-- `xhamia/letrat.py` — debt letter texts and selection (min. years of debt).
+- `xhamia/letrat.py` — debt letter texts and selection: "at least N years" or exact year counts chosen as boxes
+  (`vite` = e.g. 1 only, or 2+3+4; 10 = 10+, `perputhet`). Word letters (2 per A4, fixed 13.6 cm frames) use 13 pt text,
+  11.5 pt Vërejtje, header on one line — check that longer custom texts still fit the frame.
 - `xhamia/importi_pdf.py`, `importi_excel.py` — house imports (Masjid Manager PDFs, Excel).
 - `xhamia/sms.py`, `utils.py` (emails), `backup.py`, `duplikatet.py`, `kerkimi.py`, `raporti.py`.
 

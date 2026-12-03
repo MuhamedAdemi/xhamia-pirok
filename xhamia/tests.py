@@ -751,6 +751,19 @@ class LetratPaguesiTest(TestCase):
         self.assertIn('Afati i pagesës deri më 31/01/2027', mail.outbox[0].body)
         self.assertEqual(mail.outbox[0].attachments[0][2], 'application/pdf')
 
+    def test_vetem_me_keto_vite(self):
+        """Zgjedhja e saktë: vetëm 1 vit borxh, ose p.sh. 2 + 3 + 4 — jo 'së paku'."""
+        viti = timezone.now().year
+        r = self.client.post(reverse('letrat_borxh'), {'veprimi': 'shfaq', 'viti_deri': viti, 'vite': ['1']})
+        self.assertEqual([l['emri'] for l in r.context['letrat']], ['Vetem Sivjet'])
+        self.assertIn((1, '1', 1, True), r.context['kutite_viteve'])
+        r = self.client.post(reverse('letrat_borxh'), {'veprimi': 'shfaq', 'viti_deri': viti, 'vite': ['10']})
+        self.assertEqual([l['emri'] for l in r.context['letrat']], ['Inis Arifi'])     # 10+ vite
+        r = self.client.post(reverse('letrat_borxh'), {'veprimi': 'word', 'viti_deri': viti, 'vite': ['2', '3']})
+        self.assertEqual(r.status_code, 302)    # askush me 2 ose 3 vite
+        r = self.client.post(reverse('letrat_borxh'), {'veprimi': 'word', 'viti_deri': viti, 'vite': ['1', '10']})
+        self.assertIn('vetem_1-10', r['Content-Disposition'])
+
     def test_paguar_nga(self):
         r = self.client.post(reverse('shto_pagese_antaresia'), {
             'blloku': '1100', 'nr_fatures': '046390', 'shtepia': self.inis.pk, 'paguesi': 'Florijan Jashari',

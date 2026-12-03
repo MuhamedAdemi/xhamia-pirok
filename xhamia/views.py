@@ -738,7 +738,17 @@ def letrat_borxh(request):
     if shtepi_id.isdigit():
         shtepite = Shtepia.objects.filter(pk=shtepi_id)
         o['min_vite'] = 1
-    lista = letrat.letrat_per(shtepite, o['viti_deri'], o['min_vite'])
+        o['vite_sakte'] = []
+    # të gjitha me borxh një herë (edhe për numrin te secila kuti), pastaj zgjedhja
+    te_gjitha = letrat.letrat_per(shtepite, o['viti_deri'], 1)
+    if o['vite_sakte']:
+        lista = [l for l in te_gjitha if letrat.perputhet(len(l['vitet']), set(o['vite_sakte']))]
+    else:
+        lista = [l for l in te_gjitha if len(l['vitet']) >= o['min_vite']]
+    sipas_viteve = {}
+    for l in te_gjitha:
+        n = min(len(l['vitet']), 10)
+        sipas_viteve[n] = sipas_viteve.get(n, 0) + 1
     veprimi = params.get('veprimi') or params.get('shkarko')
 
     if veprimi == 'pdf':
@@ -757,7 +767,8 @@ def letrat_borxh(request):
         from .word import letrat_word
         resp = HttpResponse(letrat_word(lista, o),
                             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-        resp['Content-Disposition'] = f'attachment; filename="letrat_informim_{o["viti_deri"]}_{o["min_vite"]}vite.docx"'
+        pjesa = ('vetem_' + '-'.join(map(str, o['vite_sakte']))) if o['vite_sakte'] else f'{o["min_vite"]}'
+        resp['Content-Disposition'] = f'attachment; filename="letrat_informim_{o["viti_deri"]}_{pjesa}vite.docx"'
         return resp
 
     if veprimi == 'email' and request.method == 'POST' and not është_admin(request.user):
@@ -792,6 +803,8 @@ def letrat_borxh(request):
         'letrat': lista, 'o': o,
         'me_email': sum(1 for l in lista if l['shtepi'].email or l['shtepi'].kontakt_sporadik_email),
         'gjithsej_vite': sum(len(l['vitet']) for l in lista),
+        'kutite_viteve': [(n, f'{n}+' if n == 10 else str(n), sipas_viteve.get(n, 0), n in o['vite_sakte'])
+                          for n in range(1, 11)],
         'vitit_lista': list(range(timezone.localdate().year - 2, timezone.localdate().year + 1)),
         'faqja_aktive': 'letrat',
     })

@@ -2,6 +2,19 @@
 {% load shumat %}
 {% block titulli %}Letrat për Borxh — Xhamia Pirok{% endblock %}
 
+{% block stile %}<style>
+.vite-kutite { display: flex; flex-wrap: wrap; gap: 8px; }
+.vite-kuti { display: flex; flex-direction: column; align-items: center; min-width: 74px; padding: 7px 10px; border: 1.5px solid var(--kufiri, #d6d3cc);
+  border-radius: 10px; cursor: pointer; background: #fff; user-select: none; }
+.vite-kuti input { display: none; }
+.vite-kuti strong { font-size: 14px; }
+.vite-kuti small { font-size: 11.5px; color: #777; }
+.vite-kuti:hover { border-color: #2a78d6; }
+.vite-kuti.aktiv { background: #2a78d6; border-color: #2a78d6; color: #fff; }
+.vite-kuti.aktiv small { color: #e6f0fb; }
+.vite-kuti.bosh { opacity: .5; }
+</style>{% endblock %}
+
 {% block kontent %}
 <div class="page-header">
   <div>
@@ -24,7 +37,7 @@
         </div>
         <div class="forma-grup">
           <label>Së paku sa vite borxh</label>
-          <select name="min_vite">
+          <select name="min_vite" {% if o.vite_sakte %}disabled title="Po përdoret zgjedhja 'Vetëm me këto vite borxh'"{% endif %}>
             <option value="1" {% if o.min_vite == 1 %}selected{% endif %}>1 vit e më shumë</option>
             <option value="2" {% if o.min_vite == 2 %}selected{% endif %}>2 vite e më shumë</option>
             <option value="3" {% if o.min_vite == 3 %}selected{% endif %}>3 vite e më shumë</option>
@@ -42,6 +55,18 @@
         <div class="forma-grup">
           <label>Afati i pagesës</label>
           <input type="text" name="afati" value="{{ o.afati }}" placeholder="p.sh. 31/01/2027">
+        </div>
+      </div>
+      <div class="forma-grup">
+        <label>…ose vetëm me këto vite borxh <span class="tekst-dytësor" style="font-weight:400;">(zgjidh një ose më shumë, p.sh. vetëm 1, ose 2 + 3 + 4; numri poshtë = sa shtëpi)</span></label>
+        <div class="vite-kutite">
+          {% for n, emri, sa, zgjedhur in kutite_viteve %}
+          <label class="vite-kuti{% if zgjedhur %} aktiv{% endif %}{% if not sa %} bosh{% endif %}">
+            <input type="checkbox" name="vite" value="{{ n }}" {% if zgjedhur %}checked{% endif %} onchange="this.form.querySelector('[value=shfaq]').click()">
+            <strong>{{ emri }} vit{% if n != 1 %}e{% endif %}</strong><small>{{ sa }} shtëpi</small>
+          </label>
+          {% endfor %}
+          {% if o.vite_sakte %}<a href="{% url 'letrat_borxh' %}" class="btn-dytësor btn-sm" style="align-self:center;">✖ Hiqe zgjedhjen</a>{% endif %}
         </div>
       </div>
       <div class="forma-grup">

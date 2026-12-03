@@ -198,43 +198,43 @@ def _run(p, teksti, madhesia=11, bold=False, italic=False, nenvize=False, fonti=
 
 def _letra(qeliza, l, o, gjeresia):
     p = _paragraf(qeliza, i_pari=True, para=2, pas=0, rreshtimi=WD_ALIGN_PARAGRAPH.RIGHT)
-    _run(p, 'KËSHILLI I XHAMISË\nPIROK', 10, bold=True, fonti='Times New Roman')
-    p = _paragraf(qeliza, para=0, pas=10, rreshtimi=WD_ALIGN_PARAGRAPH.CENTER)
-    _run(p, 'Informim', 14, bold=True)
+    _run(p, 'KËSHILLI I XHAMISË PIROK', 12, bold=True, fonti='Times New Roman')
+    p = _paragraf(qeliza, para=4, pas=12, rreshtimi=WD_ALIGN_PARAGRAPH.CENTER)
+    _run(p, 'Informim', 17, bold=True)
 
-    p = _paragraf(qeliza, pas=8)
-    _run(p, 'Deri te z. ', italic=True)
-    _run(p, l['emri_plote'], 12, bold=True, nenvize=True)
-    _run(p, '  anëtar i xhamisë Pirok.', italic=True)
+    p = _paragraf(qeliza, pas=9)
+    _run(p, 'Deri te z. ', 13, italic=True)
+    _run(p, l['emri_plote'], 14, bold=True, nenvize=True)
+    _run(p, '  anëtar i xhamisë Pirok.', 13, italic=True)
 
-    p = _paragraf(qeliza, pas=8)
+    p = _paragraf(qeliza, pas=9)
     _run(p, 'Nëpërmjet kësaj thirrjeje ju informojmë se e keni të papaguar anëtarësinë e xhamisë edhe atë për vitet:',
-         italic=True)
-    p = _paragraf(qeliza, pas=8)
-    _run(p, l['periudha'], 11, bold=True, italic=True, nenvize=True)
-    if o['me_shume']:
-        _run(p, f"   (shuma minimale: {l['borxhi']:.0f} €)", 10, italic=True)
-
-    p = _paragraf(qeliza, pas=8, rreshtimi=WD_ALIGN_PARAGRAPH.JUSTIFY)
-    _run(p, o['paragrafi'], italic=True)
-    p = _paragraf(qeliza, pas=10, rreshtimi=WD_ALIGN_PARAGRAPH.CENTER)
-    _run(p, 'Vesselamu alejkum...', italic=True)
-
+         12.5, italic=True)
     p = _paragraf(qeliza, pas=10)
-    p.paragraph_format.tab_stops.add_tab_stop(gjeresia - Cm(0.5), WD_TAB_ALIGNMENT.RIGHT)
-    _run(p, f"  {o['vendi']}\t", italic=True)
-    _run(p, 'Këshilli i xhamisë Pirok', italic=True)
-    p.add_run().add_break()
-    _run(p, f"  {o['data']}", italic=True)
+    _run(p, l['periudha'], 13.5, bold=True, italic=True, nenvize=True)
+    if o['me_shume']:
+        _run(p, f"   (shuma minimale: {l['borxhi']:.0f} €)", 12, italic=True)
 
-    p = _paragraf(qeliza, pas=2, rreshtimi=WD_ALIGN_PARAGRAPH.JUSTIFY)
-    _run(p, 'Vërejtje: ', 8, bold=True, italic=True, fonti='Times New Roman')
-    _run(p, o['verejtja'], 8, bold=True, italic=True, fonti='Times New Roman')
+    p = _paragraf(qeliza, pas=10, rreshtimi=WD_ALIGN_PARAGRAPH.JUSTIFY)
+    _run(p, o['paragrafi'], 13, italic=True)
+    p = _paragraf(qeliza, pas=12, rreshtimi=WD_ALIGN_PARAGRAPH.CENTER)
+    _run(p, 'Vesselamu alejkum...', 13, italic=True)
+
+    p = _paragraf(qeliza, pas=12)
+    p.paragraph_format.tab_stops.add_tab_stop(gjeresia - Cm(0.5), WD_TAB_ALIGNMENT.RIGHT)
+    _run(p, f"  {o['vendi']}\t", 13, italic=True)
+    _run(p, 'Këshilli i xhamisë Pirok', 13, italic=True)
+    p.add_run().add_break()
+    _run(p, f"  {o['data']}", 13, italic=True)
+
+    p = _paragraf(qeliza, para=4, pas=2, rreshtimi=WD_ALIGN_PARAGRAPH.JUSTIFY)
+    _run(p, 'Vërejtje: ', 11.5, bold=True, italic=True, fonti='Times New Roman')
+    _run(p, o['verejtja'], 11.5, bold=True, italic=True, fonti='Times New Roman')
     if o['afati']:
-        p = _paragraf(qeliza, para=0, pas=0)
-        _run(p, f"Afati i pagesës deri më {o['afati']}.", 8, bold=True, nenvize=True, fonti='Times New Roman')
-    p = _paragraf(qeliza, para=2, pas=0, rreshtimi=WD_ALIGN_PARAGRAPH.RIGHT)
-    _run(p, f"Shtëpia nr. {l['shtepi'].nr_shtepise}", 7).font.color.rgb = GRI
+        p = _paragraf(qeliza, para=2, pas=0)
+        _run(p, f"Afati i pagesës deri më {o['afati']}.", 11.5, bold=True, nenvize=True, fonti='Times New Roman')
+    p = _paragraf(qeliza, para=4, pas=0, rreshtimi=WD_ALIGN_PARAGRAPH.RIGHT)
+    _run(p, f"Shtëpia nr. {l['shtepi'].nr_shtepise}", 8).font.color.rgb = GRI
 
 
 def letrat_word(letrat, o):

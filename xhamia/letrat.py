@@ -41,15 +41,27 @@ def periudha_tekst(vitet):
     return f'Për vitet {vitet_tekst(vitet)} = {n} {fjala}'
 
 
-def letrat_per(shtepite, viti_deri, min_vite=1):
-    """Lista e letrave: vetëm shtëpitë aktive me së paku `min_vite` vite të papaguara deri në `viti_deri`."""
+VITE_ZGJEDHJE = list(range(1, 10))   # kutitë "vetëm me N vite borxh"; 10 = 10 e më shumë
+
+
+def perputhet(n, vite_sakte):
+    """A hyn shtëpia me `n` vite borxh te zgjedhja e saktë (p.sh. {2, 3}); 10 do të thotë 10 e më shumë."""
+    return n in vite_sakte or (10 in vite_sakte and n >= 10)
+
+
+def letrat_per(shtepite, viti_deri, min_vite=1, vite_sakte=None):
+    """Lista e letrave: vetëm shtëpitë aktive me së paku `min_vite` vite të papaguara deri në `viti_deri`
+    — ose, kur është zgjedhur `vite_sakte` (p.sh. {1} ose {2, 3, 4}), vetëm me aq vite borxh."""
     shtepite = list(shtepite)
     gj = gjendja_e_shtepive(shtepite)
     tarifa = KonfigurimiSistemit.merr().tarifa_antaresise
     letrat = []
     for sh in shtepite:
         vitet = [v for v in gj[sh.id]['papaguara'] if v <= viti_deri]
-        if len(vitet) < max(min_vite, 1):
+        if vite_sakte:
+            if not perputhet(len(vitet), vite_sakte):
+                continue
+        elif len(vitet) < max(min_vite, 1):
             continue
         letrat.append({
             'shtepi': sh,
@@ -73,9 +85,12 @@ def opsionet_nga(params):
         min_vite = max(1, int(params.get('min_vite') or 1))
     except ValueError:
         min_vite = 1
+    lista = params.getlist('vite') if hasattr(params, 'getlist') else (params.get('vite') or [])
+    vite_sakte = sorted({int(v) for v in lista if str(v).isdigit() and 1 <= int(v) <= 10})
     return {
         'viti_deri': viti_deri,
         'min_vite': min_vite,
+        'vite_sakte': vite_sakte,
         'vendi': (params.get('vendi') or 'PIROK').strip(),
         'data': (params.get('data') or data_e_sotme()).strip(),
         'afati': (params.get('afati') or '').strip(),
