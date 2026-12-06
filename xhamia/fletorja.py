@@ -41,6 +41,12 @@ def celesi_shqip(teksti):
     return celesi
 
 
+def rendit_abc(shtepite):
+    """Shtëpitë sipas alfabetit shqip: emri, prindi, mbiemri (numri i shtëpisë vetëm kur emrat janë të njëjtë)."""
+    return sorted(shtepite, key=lambda s: (celesi_shqip(s.emri_kryefamiljarit), celesi_shqip(s.emri_prindit),
+                                           celesi_shqip(s.mbiemri_kryefamiljarit), s.nr_shtepise))
+
+
 def vitet_e_fletores(viti_aktual=None):
     viti_aktual = viti_aktual or timezone.now().year
     return list(range(viti_aktual - 1, viti_aktual + 5))

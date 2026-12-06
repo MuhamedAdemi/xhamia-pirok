@@ -48,118 +48,90 @@
   </div>
 
   <div class="sidebar-nav">
-    <div class="nav-section-label">Puna e përditshme</div>
-    <a href="{% url 'puna_antaresia' %}" class="{% if faqja_aktive == 'puna_antaresia' %}aktive{% endif %}">
-      <span class="ikona">🏠</span> Antarësia
-    </a>
-    <a href="{% url 'puna_hyrese' %}" class="{% if faqja_aktive == 'puna_hyrese' %}aktive{% endif %}">
-      <span class="ikona">📥</span> Pagesat hyrëse
-    </a>
-    <a href="{% url 'puna_fletorja' %}" class="{% if faqja_aktive == 'puna_fletorja' %}aktive{% endif %}">
-      <span class="ikona">📗</span> Fletorja e antarësisë
-    </a>
-    {% if request.user.profili.mund_shikoje %}
-    <a href="{% url 'puna_dalese' %}" class="{% if faqja_aktive == 'puna_dalese' %}aktive{% endif %}">
-      <span class="ikona">📤</span> Pagesat dalëse
-    </a>
-    <a href="{% url 'puna_llojet' %}" class="{% if faqja_aktive == 'puna_llojet' %}aktive{% endif %}">
-      <span class="ikona">🏷️</span> Llojet e pagesave
-    </a>
-    {% endif %}
+    {# Menyja e ndarë sipas punës: çdo grup hapet/mbyllet me klik te titulli (mbahet mend në këtë shfletues) #}
+    <div class="nav-grupi" data-grupi="puna">
+      <button type="button" class="nav-section-label">⚡ Puna e përditshme</button>
+      <div class="nav-lidhjet">
+        <a href="{% url 'puna_antaresia' %}" class="{% if faqja_aktive == 'puna_antaresia' %}aktive{% endif %}"><span class="ikona">🏠</span> Antarësia</a>
+        <a href="{% url 'puna_hyrese' %}" class="{% if faqja_aktive == 'puna_hyrese' %}aktive{% endif %}"><span class="ikona">📥</span> Pagesat hyrëse</a>
+        {% if request.user.profili.mund_shikoje %}
+        <a href="{% url 'puna_dalese' %}" class="{% if faqja_aktive == 'puna_dalese' %}aktive{% endif %}"><span class="ikona">📤</span> Pagesat dalëse</a>
+        {% endif %}
+        <a href="{% url 'puna_fletorja' %}" class="{% if faqja_aktive == 'puna_fletorja' %}aktive{% endif %}"><span class="ikona">📗</span> Fletorja e antarësisë</a>
+      </div>
+    </div>
 
-    <div class="nav-section-label">Dashboard</div>
-    <a href="{% url 'dashboard' %}" class="{% if faqja_aktive == 'dashboard' %}aktive{% endif %}">
-      <span class="ikona">📊</span> Antarësia
-    </a>
-    <a href="{% url 'dashboard_fondi' %}" class="{% if faqja_aktive == 'dashboard_fondi' %}aktive{% endif %}">
-      <span class="ikona">💰</span> Fondi i Xhamisë
-    </a>
-    <a href="{% url 'dashboard_varrezat' %}" class="{% if faqja_aktive == 'dashboard_varrezat' %}aktive{% endif %}">
-      <span class="ikona">⚰️</span> Varrezat
-    </a>
-    {% if request.user.profili.mund_shikoje %}
-    <a href="{% url 'dashboard_buxheti' %}" class="{% if faqja_aktive == 'buxheti' %}aktive{% endif %}">
-      <span class="ikona">💼</span> Buxheti
-    </a>
-    {% endif %}
+    <div class="nav-grupi" data-grupi="regjistrat">
+      <button type="button" class="nav-section-label">🗂️ Shtëpitë &amp; pagesat</button>
+      <div class="nav-lidhjet">
+        <a href="{% url 'lista_shtepive' %}" class="{% if faqja_aktive == 'shtepite' %}aktive{% endif %}"><span class="ikona">🏠</span> Shtëpitë (ABC)</a>
+        <a href="{% url 'lista_pagesa_antaresia' %}" class="{% if faqja_aktive == 'pagesat_antaresia' %}aktive{% endif %}"><span class="ikona">📋</span> Pagesat e antarësisë</a>
+        <a href="{% url 'lista_pagesa_fondi' %}" class="{% if faqja_aktive == 'pagesat_fondi' %}aktive{% endif %}"><span class="ikona">🤲</span> Donacionet e fondit</a>
+        <a href="{% url 'lista_pagesa_varrezave' %}" class="{% if faqja_aktive == 'pagesat_varrezat' %}aktive{% endif %}"><span class="ikona">⚰️</span> Pagesat e varrezave</a>
+        {% if request.user.profili.mund_shikoje %}
+        <a href="{% url 'lista_harxhimeve' %}" class="{% if faqja_aktive == 'harxhimet' and request.path != '/harxhimet/shto/' %}aktive{% endif %}"><span class="ikona">🧾</span> Harxhimet</a>
+        {% if request.user.profili.është_admin %}
+        <a href="{% url 'shto_harxhim' %}" class="{% if faqja_aktive == 'harxhimet' and request.path == '/harxhimet/shto/' %}aktive{% endif %}"><span class="ikona">➕</span> Regjistro harxhim</a>
+        {% endif %}
+        {% endif %}
+      </div>
+    </div>
 
-    <a href="{% url 'evidenca_antaresise' %}" class="{% if faqja_aktive == 'evidenca' %}aktive{% endif %}">
-      <span class="ikona">📈</span> Evidenca e antarësisë
-    </a>
-    <a href="{% url 'regjistri' %}" class="{% if faqja_aktive == 'regjistri' %}aktive{% endif %}">
-      <span class="ikona">📒</span> Regjistri (si fletorja)
-    </a>
-    <a href="{% url 'blloqet' %}" class="{% if faqja_aktive == 'blloqet' %}aktive{% endif %}">
-      <span class="ikona">📦</span> Blloqet e Myftinisë
-    </a>
-    <a href="{% url 'fletorja_bllokut' %}" class="{% if faqja_aktive == 'blloku' %}aktive{% endif %}">
-      <span class="ikona">🧾</span> Fletorja e bllokut
-    </a>
-    <a href="{% url 'fletorja_fondit' %}" class="{% if faqja_aktive == 'fondi_mujor' %}aktive{% endif %}">
-      <span class="ikona">💰</span> Fletorja e Fondit (mujore)
-    </a>
+    <div class="nav-grupi" data-grupi="blloqet">
+      <button type="button" class="nav-section-label">📦 Blloqet e Myftinisë</button>
+      <div class="nav-lidhjet">
+        <a href="{% url 'blloqet' %}" class="{% if faqja_aktive == 'blloqet' %}aktive{% endif %}"><span class="ikona">📦</span> Blloqet &amp; dorëzimi</a>
+        <a href="{% url 'fletorja_bllokut' %}" class="{% if faqja_aktive == 'blloku' %}aktive{% endif %}"><span class="ikona">🧾</span> Fletorja e bllokut</a>
+      </div>
+    </div>
 
-    <div class="nav-section-label">Antarësia</div>
-    <a href="{% url 'lista_shtepive' %}" class="{% if faqja_aktive == 'shtepite' %}aktive{% endif %}">
-      <span class="ikona">🏠</span> Shtëpitë
-    </a>
-    <a href="{% url 'lista_pagesa_antaresia' %}" class="{% if faqja_aktive == 'pagesat_antaresia' %}aktive{% endif %}">
-      <span class="ikona">📋</span> Pagesat Antarësia
-    </a>
+    <div class="nav-grupi" data-grupi="fletoret">
+      <button type="button" class="nav-section-label">📒 Fletoret &amp; raportet</button>
+      <div class="nav-lidhjet">
+        <a href="{% url 'regjistri' %}" class="{% if faqja_aktive == 'regjistri' %}aktive{% endif %}"><span class="ikona">📒</span> Regjistri (si fletorja)</a>
+        <a href="{% url 'fletorja_fondit' %}" class="{% if faqja_aktive == 'fondi_mujor' %}aktive{% endif %}"><span class="ikona">💰</span> Fletorja e fondit (mujore)</a>
+        <a href="{% url 'evidenca_antaresise' %}" class="{% if faqja_aktive == 'evidenca' %}aktive{% endif %}"><span class="ikona">📈</span> Evidenca e antarësisë</a>
+      </div>
+    </div>
 
-    <div class="nav-section-label">Fondi</div>
-    <a href="{% url 'lista_pagesa_fondi' %}" class="{% if faqja_aktive == 'pagesat_fondi' %}aktive{% endif %}">
-      <span class="ikona">🤲</span> Pagesat Fondit
-    </a>
-
-    <div class="nav-section-label">Varrezat</div>
-    <a href="{% url 'lista_pagesa_varrezave' %}" class="{% if faqja_aktive == 'pagesat_varrezat' %}aktive{% endif %}">
-      <span class="ikona">⚰️</span> Pagesat Varrezave
-    </a>
+    <div class="nav-grupi" data-grupi="analizat">
+      <button type="button" class="nav-section-label">📊 Dashboard (analiza)</button>
+      <div class="nav-lidhjet">
+        <a href="{% url 'dashboard' %}" class="{% if faqja_aktive == 'dashboard' %}aktive{% endif %}"><span class="ikona">📊</span> Antarësia</a>
+        <a href="{% url 'dashboard_fondi' %}" class="{% if faqja_aktive == 'dashboard_fondi' %}aktive{% endif %}"><span class="ikona">💰</span> Fondi i xhamisë</a>
+        <a href="{% url 'dashboard_varrezat' %}" class="{% if faqja_aktive == 'dashboard_varrezat' %}aktive{% endif %}"><span class="ikona">⚰️</span> Varrezat</a>
+        {% if request.user.profili.mund_shikoje %}
+        <a href="{% url 'dashboard_buxheti' %}" class="{% if faqja_aktive == 'buxheti' %}aktive{% endif %}"><span class="ikona">💼</span> Buxheti</a>
+        {% endif %}
+        {% if request.user.profili.është_admin %}
+        <a href="{% url 'powerbi' %}" class="{% if faqja_aktive == 'powerbi' %}aktive{% endif %}"><span class="ikona">🔗</span> Lidhja me Power BI</a>
+        {% endif %}
+      </div>
+    </div>
 
     {% if request.user.profili.mund_shikoje %}
-    <div class="nav-section-label">Harxhimet</div>
-    {% if request.user.profili.është_admin %}
-    <a href="{% url 'shto_harxhim' %}" class="{% if faqja_aktive == 'harxhimet' and request.path == '/harxhimet/shto/' %}aktive{% endif %}">
-      <span class="ikona">📤</span> Regjistro Harxhim
-    </a>
-    {% endif %}
-    <a href="{% url 'lista_harxhimeve' %}" class="{% if faqja_aktive == 'harxhimet' %}aktive{% endif %}">
-      <span class="ikona">📋</span> Lista Harxhimeve
-    </a>
+    <div class="nav-grupi" data-grupi="komunikimi">
+      <button type="button" class="nav-section-label">📣 Njoftimet &amp; borxhi</button>
+      <div class="nav-lidhjet">
+        <a href="{% url 'borxhlinjte_sms' %}" class="{% if faqja_aktive == 'sms_borxhlinjte' %}aktive{% endif %}"><span class="ikona">📱</span> Kujtesa SMS për borxh</a>
+        <a href="{% url 'letrat_borxh' %}" class="{% if faqja_aktive == 'letrat' %}aktive{% endif %}"><span class="ikona">✉️</span> Letrat për borxh</a>
+        <a href="{% url 'njoftimet' %}" class="{% if faqja_aktive == 'njoftimet' %}aktive{% endif %}"><span class="ikona">📣</span> Njoftime &amp; urime</a>
+        <a href="{% url 'historiku_sms' %}" class="{% if faqja_aktive == 'sms_historiku' %}aktive{% endif %}"><span class="ikona">📨</span> Historiku SMS</a>
+      </div>
+    </div>
 
-    <div class="nav-section-label">SMS</div>
-    <a href="{% url 'njoftimet' %}" class="{% if faqja_aktive == 'njoftimet' %}aktive{% endif %}">
-      <span class="ikona">📣</span> Njoftime &amp; Urime
-    </a>
-    <a href="{% url 'borxhlinjte_sms' %}" class="{% if faqja_aktive == 'sms_borxhlinjte' %}aktive{% endif %}">
-      <span class="ikona">📱</span> Kujtesa për Borxh
-    </a>
-    <a href="{% url 'letrat_borxh' %}" class="{% if faqja_aktive == 'letrat' %}aktive{% endif %}">
-      <span class="ikona">✉️</span> Letrat për Borxh
-    </a>
-    <a href="{% url 'historiku_sms' %}" class="{% if faqja_aktive == 'sms_historiku' %}aktive{% endif %}">
-      <span class="ikona">📨</span> Historiku SMS
-    </a>
-    {% if request.user.profili.është_admin %}
-    <a href="{% url 'konfigurimi_sistemit' %}" class="{% if faqja_aktive == 'konfigurimi_sistemit' %}aktive{% endif %}">
-      <span class="ikona">⚙️</span> SMS &amp; Email
-    </a>
-    <a href="{% url 'powerbi' %}" class="{% if faqja_aktive == 'powerbi' %}aktive{% endif %}">
-      <span class="ikona">📊</span> Power BI
-    </a>
-    <a href="{% url 'backup' %}" class="{% if faqja_aktive == 'backup' %}aktive{% endif %}">
-      <span class="ikona">💾</span> Backup
-    </a>
-    {% endif %}
-
-    <div class="nav-section-label">Administrata</div>
-    <a href="{% url 'lista_stafit' %}" class="{% if faqja_aktive == 'stafi' %}aktive{% endif %}">
-      <span class="ikona">👥</span> Stafi
-    </a>
-    <a href="{% url 'lista_kategorive' %}" class="{% if faqja_aktive == 'kategoritë' %}aktive{% endif %}">
-      <span class="ikona">🏷️</span> Kategoritë
-    </a>
+    <div class="nav-grupi" data-grupi="admin">
+      <button type="button" class="nav-section-label">⚙️ Administrata</button>
+      <div class="nav-lidhjet">
+        <a href="{% url 'lista_stafit' %}" class="{% if faqja_aktive == 'stafi' %}aktive{% endif %}"><span class="ikona">👥</span> Stafi</a>
+        <a href="{% url 'lista_kategorive' %}" class="{% if faqja_aktive == 'kategoritë' %}aktive{% endif %}"><span class="ikona">🏷️</span> Kategoritë</a>
+        <a href="{% url 'puna_llojet' %}" class="{% if faqja_aktive == 'puna_llojet' %}aktive{% endif %}"><span class="ikona">🏷️</span> Llojet e pagesave</a>
+        {% if request.user.profili.është_admin %}
+        <a href="{% url 'konfigurimi_sistemit' %}" class="{% if faqja_aktive == 'konfigurimi_sistemit' %}aktive{% endif %}"><span class="ikona">⚙️</span> SMS, email &amp; kursi</a>
+        <a href="{% url 'backup' %}" class="{% if faqja_aktive == 'backup' %}aktive{% endif %}"><span class="ikona">💾</span> Backup</a>
+        {% endif %}
+      </div>
+    </div>
     {% endif %}
   </div>
 
@@ -209,6 +181,25 @@
   mbulesa.addEventListener('click', mbyll);
   sidebar.querySelectorAll('a').forEach(function (a) {
     a.addEventListener('click', mbyll);
+  });
+})();
+</script>
+<script>
+// Grupet e menysë: klik te titulli hap/mbyll; grupi i faqes aktive hapet gjithmonë; zgjedhja mbahet mend.
+(function () {
+  var celesi = 'menyja_mbyllur', mbyllur = [];
+  try { mbyllur = JSON.parse(localStorage.getItem(celesi) || '[]'); } catch (e) { mbyllur = []; }
+  document.querySelectorAll('.nav-grupi').forEach(function (g) {
+    var emri = g.getAttribute('data-grupi');
+    var aktive = !!g.querySelector('a.aktive');
+    if (aktive) g.classList.add('ka-aktive');
+    if (mbyllur.indexOf(emri) >= 0 && !aktive) g.classList.add('mbyllur');
+    g.querySelector('button.nav-section-label').addEventListener('click', function () {
+      g.classList.toggle('mbyllur');
+      var lista = [];
+      document.querySelectorAll('.nav-grupi.mbyllur').forEach(function (x) { lista.push(x.getAttribute('data-grupi')); });
+      try { localStorage.setItem(celesi, JSON.stringify(lista)); } catch (e) {}
+    });
   });
 })();
 </script>

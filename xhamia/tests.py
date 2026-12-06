@@ -447,7 +447,7 @@ class BllokuMonedhatRegjistriTest(TestCase):
         r = self.client.get(reverse('fletorja_fondit'), {'viti': 2026, 'muaji': 10})
         self.assertContains(r, 'GJENDJA NË FUND TË MUAJIT')
         self.assertContains(r, 'Rrymë elektrike')
-        self.assertNotContains(r, 'Varrezat</a>')
+        self.assertNotContains(r, 'lloji=varrezat')   # fletorja e fondit nuk ka skeda për varrezat
         r = self.client.get(reverse('fletorja_fondit'), {'viti': 2026, 'muaji': 0})
         self.assertContains(r, 'GJITHSEJ 2026')
         for muaji in (10, 0):
@@ -674,7 +674,7 @@ class FondiShtepiaKerkimiMonedhatTest(TestCase):
         forma = self.client.get(reverse('shto_pagese_fondi') + f'?shtepi={self.sh.pk}')
         self.assertEqual(forma.context['form'].initial['nr_telefoni'], '070111222')
         self.assertContains(forma, 'data-sp-emri="Florijan Jashari"')
-        self.assertContains(forma, '#0589 — Jusuf Nuri Jashari · Florijan Jashari')
+        self.assertContains(forma, 'Jusuf Nuri Jashari — #0589 · Florijan Jashari')   # emri i pari (ABC)
         r = self.client.post(reverse('shto_pagese_fondi'), {
             'blloku': '1100', 'nr_fatures': '000001', 'shtepia': self.sh.pk, 'lloji': 'Fond Xhamie',
             'emri_donatorit': 'Florijan', 'mbiemri_donatorit': 'Jashari', 'nr_telefoni': '070333444',
@@ -2130,3 +2130,25 @@ class CikliIBllokutTest(TestCase):
         b.save()
         self.assertEqual(b.viti_i_listes, 2027)
         self.assertEqual(blloqet.rreshtat(2026)[0], [])
+
+
+class RenditjaABCTest(TestCase):
+    """Shtëpitë shfaqen sipas alfabetit shqip (emri, prindi, mbiemri), jo sipas numrit."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+        for nr, emri in (('0001', 'Xhevat'), ('0002', 'Shaban'), ('0003', 'Agim'), ('0004', 'Sylejman'), ('0005', 'Çlirim')):
+            Shtepia.objects.create(nr_shtepise=nr, emri_kryefamiljarit=emri, mbiemri_kryefamiljarit='Test')
+
+    def test_listat_dhe_zgjedhja(self):
+        pritet = ['Agim', 'Çlirim', 'Sylejman', 'Shaban', 'Xhevat']
+        r = self.client.get(reverse('puna_antaresia'))
+        self.assertEqual([sh.emri_kryefamiljarit for sh in r.context['shtepite']], pritet)
+        r = self.client.get(reverse('lista_shtepive'))
+        self.assertEqual([sh.emri_kryefamiljarit for sh in r.context['shtepite']], pritet)
+        r = self.client.get(reverse('shto_pagese_antaresia'))
+        etiketat = [str(e[1]) for e in r.context['form'].fields['shtepia'].choices][1:]
+        self.assertEqual([e.split()[0] for e in etiketat], pritet)
+        self.assertContains(r, 'Agim Test — #0003')

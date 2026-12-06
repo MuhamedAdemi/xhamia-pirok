@@ -64,7 +64,7 @@ def puna_antaresia(request):
     sot = timezone.now()
     viti = _viti(request.GET.get('viti'), sot.year)
     aktive = request.GET.get('aktive', '1') != '0'
-    shtepite = list(Shtepia.objects.filter(është_aktiv=aktive).order_by('nr_shtepise'))
+    shtepite = fletorja.rendit_abc(Shtepia.objects.filter(është_aktiv=aktive))   # ABC, jo sipas numrit
     paguar = _shtepite_paguara_ids(viti)
     gjendja = gjendja_e_shtepive(shtepite)
     gratis = kategorite_gratis()

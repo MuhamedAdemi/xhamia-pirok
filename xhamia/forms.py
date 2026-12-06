@@ -104,10 +104,22 @@ class ZgjedhjaShtepise(forms.Select):
         return opsioni
 
 
+class _ShtepiteABC(forms.models.ModelChoiceIterator):
+    """Zgjedhjet e shtëpive sipas alfabetit shqip (emri, prindi, mbiemri), jo sipas numrit."""
+
+    def __iter__(self):
+        from .fletorja import rendit_abc
+        if self.field.empty_label is not None:
+            yield ('', self.field.empty_label)
+        for sh in rendit_abc(self.queryset):
+            yield self.choice(sh)
+
+
 class FushaShtepise(forms.ModelChoiceField):
-    """Etiketa: "#0589 — Jusuf Nuri Jashari · Florijan · 070…" — që kërkimi të gjejë edhe sipas
+    """Etiketa: "Jusuf Nuri Jashari — #0589 · Florijan · 070…" (sipas ABC) — që kërkimi të gjejë edhe sipas
     kontaktit sporadik dhe telefonit."""
     widget = ZgjedhjaShtepise
+    iterator = _ShtepiteABC
 
     def __init__(self, **kwargs):
         kwargs.setdefault('queryset', Shtepia.objects.order_by('nr_shtepise'))
@@ -115,7 +127,7 @@ class FushaShtepise(forms.ModelChoiceField):
 
     def label_from_instance(self, sh):
         shtese = [x for x in (sh.kontakt_sporadik_emri, sh.nr_telefoni_kryesor) if x]
-        return f"#{sh.nr_shtepise} — {sh.emri_i_plote}" + (f" · {' · '.join(shtese)}" if shtese else '')
+        return f"{sh.emri_i_plote} — #{sh.nr_shtepise}" + (f" · {' · '.join(shtese)}" if shtese else '')
 
 
 class ShumaMonedhaMixin(forms.Form):

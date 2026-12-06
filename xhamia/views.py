@@ -840,6 +840,8 @@ def lista_shtepive(request):
         shtepite = shtepite.filter(id__in=paguar_ids)
 
     shtepite = kerkimi_mod.filtro(shtepite, kerkimi, kerkimi_mod.fushat_e_shtepise)
+    from .fletorja import rendit_abc
+    shtepite = rendit_abc(shtepite)   # sipas alfabetit (emri, prindi, mbiemri), jo sipas numrit
     gjendja = gjendja_e_shtepive(shtepite)
     for sh in shtepite:
         g = gjendja[sh.id]

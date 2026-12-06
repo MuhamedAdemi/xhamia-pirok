@@ -92,6 +92,11 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   normalize ë→e, ç→c and highlight matches.
 
 ## Main parts (where to look)
+- Sidebar (`templates/base.html`) is grouped by task, each group collapsible (state in localStorage, the group of the
+  active page always open): Puna e përditshme · Shtëpitë & pagesat · Blloqet e Myftinisë · Fletoret & raportet ·
+  Dashboard (analiza, + Power BI) · Njoftimet & borxhi · Administrata. Keep the role checks when moving links.
+- Houses are shown in **Albanian ABC order** (emri, prindi, mbiemri; `fletorja.rendit_abc`) in the Antarësia list,
+  Shtëpitë list and the house select of payment forms (label "Emri Prindi Mbiemri — #0589"), not by number.
 - `xhamia/views.py` — most pages (houses, payments, dashboards, letters, backup, SMS…).
 - `xhamia/views_puna.py` — "Puna e përditshme": Antarësia list (the user's main screen, speed matters: search →
   + (or Enter when one row is left) opens a small dialog with ✏️ Edito, 📋 Antarësia, 🤲 Fondi, ⚰️ Varrezat, 🏠 Kartela;
