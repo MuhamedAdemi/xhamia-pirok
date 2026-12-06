@@ -30,6 +30,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'xhamia.middleware.PortaliShtepiMiddleware',
+    'xhamia.middleware.MonitoruesMiddleware',   # imami, kryetari, stafi pa kompetenca: vetëm shikim
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]

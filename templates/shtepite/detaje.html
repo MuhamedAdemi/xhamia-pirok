@@ -219,7 +219,7 @@
   <div class="card-header">
     <h5>📋 Historia e Pagesave — Antarësia</h5>
     <div class="flex gap-3">
-      {% if nr_papaguara and request.user.profili.mund_shikoje %}<a href="{% url 'letrat_borxh' %}?shtepi={{ shtepi.pk }}&shkarko=pdf" target="_blank" class="btn-dytësor btn-sm">✉️ Letër për borxh</a>{% endif %}
+      {% if nr_papaguara and request.user.profili.mund_shikoje and not request.user.profili.vetem_shikim %}<a href="{% url 'letrat_borxh' %}?shtepi={{ shtepi.pk }}&shkarko=pdf" target="_blank" class="btn-dytësor btn-sm">✉️ Letër për borxh</a>{% endif %}
       {% if request.user.profili.mund_regjistroje %}<a href="{% url 'shto_pagese_antaresia' %}?shtepi={{ shtepi.pk }}" class="btn-kryesor btn-sm">+ Pagesë e Re</a>{% endif %}
     </div>
   </div>

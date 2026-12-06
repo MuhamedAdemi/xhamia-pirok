@@ -122,13 +122,13 @@ class ProfilStafi(models.Model):
     ROL_CHOICES = [
         ('ADMIN', 'Administrator'),
         ('STAF', 'Staf'),
-        ('MONITORUES', 'Monitorues'),
+        ('MONITORUES', 'Monitorues (vetëm shikim)'),
     ]
 
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profili')
     nr_telefoni = models.CharField(max_length=20, blank=True)
     pozita = models.CharField(max_length=100, blank=True, verbose_name='Pozita në Xhami')
-    rol = models.CharField(max_length=10, choices=ROL_CHOICES, default='STAF')
+    rol = models.CharField(max_length=10, choices=ROL_CHOICES, default='MONITORUES')   # stafi i ri: vetëm shikim
     mund_regjistrojë_pagesa = models.BooleanField(default=False, verbose_name='Mund të regjistrojë pagesa')
     është_aktiv = models.BooleanField(default=True)
     shtuar_nga = models.ForeignKey(

@@ -792,11 +792,23 @@ class MonitoruesEmailStafiTest(TestCase):
 
     def test_monitoruesi_sheh_por_nuk_ndryshon(self):
         self.client.force_login(self.imami)
-        for url in [reverse('dashboard'), reverse('dashboard_buxheti'), reverse('lista_harxhimeve'),
-                    reverse('lista_shtepive'), reverse('detaje_shtepia', args=[self.sh.pk]), reverse('regjistri'),
-                    reverse('letrat_borxh'), reverse('borxhlinjte_sms'), reverse('historiku_sms'),
+        for url in [reverse('dashboard'), reverse('dashboard_fondi'), reverse('dashboard_varrezat'),
+                    reverse('dashboard_buxheti'), reverse('lista_harxhimeve'), reverse('puna_antaresia'),
+                    reverse('puna_hyrese'), reverse('puna_dalese'), reverse('lista_pagesa_fondi'),
+                    reverse('lista_pagesa_varrezave'), reverse('fatura_antaresia_pdf', args=[self.p.pk]),
+                    reverse('lista_shtepive'), reverse('detaje_shtepia', args=[self.sh.pk]),
                     reverse('lista_pagesa_antaresia'), reverse('detaje_pagesa_antaresia', args=[self.p.pk])]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
+        # faqet jashtë listës (fletoret, blloqet, SMS, letrat, administrata) nuk hapen
+        for url in [reverse('regjistri'), reverse('letrat_borxh'), reverse('borxhlinjte_sms'), reverse('historiku_sms'),
+                    reverse('blloqet'), reverse('lista_stafit'), reverse('puna_fletorja'), reverse('shto_pagese_antaresia')]:
+            r = self.client.get(url)
+            self.assertRedirects(r, reverse('puna_antaresia'), fetch_redirect_response=False, msg_prefix=url)
+        menyja = self.client.get(reverse('puna_antaresia'))
+        self.assertNotContains(menyja, 'Blloqet &amp; dorëzimi')
+        self.assertNotContains(menyja, 'Letrat për borxh')
+        self.assertContains(menyja, 'Pagesat dalëse')
+        self.assertContains(menyja, 'Buxheti')
         faqja = self.client.get(reverse('detaje_pagesa_antaresia', args=[self.p.pk]))
         self.assertNotContains(faqja, 'Dërgo SMS')
         self.assertNotContains(faqja, '>Fshi<')
@@ -2048,7 +2060,7 @@ class BlloqetEMyftiniseBorxhlinjteTest(TestCase):
         m = User.objects.create_user('mon', password='x')
         ProfilStafi.objects.create(user=m, rol='MONITORUES')
         self.client.force_login(m)
-        self.assertEqual(self.client.get(reverse('blloqet')).status_code, 200)
+        self.assertEqual(self.client.get(reverse('blloqet')).status_code, 302)   # blloqet nuk janë për monitoruesin
         self.client.post(reverse('blloqet'), {'veprimi': 'fshi', 'pk': b.pk})
         self.assertTrue(BllokuFaturave.objects.filter(pk=b.pk).exists())
 
@@ -2152,3 +2164,11 @@ class RenditjaABCTest(TestCase):
         etiketat = [str(e[1]) for e in r.context['form'].fields['shtepia'].choices][1:]
         self.assertEqual([e.split()[0] for e in etiketat], pritet)
         self.assertContains(r, 'Agim Test — #0003')
+
+
+
+class StafiIRiVetemShikimTest(TestCase):
+    def test_roli_i_paracaktuar(self):
+        from .forms import StafForm
+        self.assertEqual(StafForm().fields['rol'].initial or StafForm().initial.get('rol') or
+                         ProfilStafi._meta.get_field('rol').default, 'MONITORUES')

@@ -69,7 +69,9 @@
         {% if request.user.profili.mund_shikoje %}
         <a href="{% url 'puna_dalese' %}" class="{% if faqja_aktive == 'puna_dalese' %}aktive{% endif %}"><span class="ikona">📤</span> Pagesat dalëse</a>
         {% endif %}
+        {% if not request.user.profili.vetem_shikim %}
         <a href="{% url 'puna_fletorja' %}" class="{% if faqja_aktive == 'puna_fletorja' %}aktive{% endif %}"><span class="ikona">📗</span> Fletorja e antarësisë</a>
+        {% endif %}
       </div>
     </div>
 
@@ -89,6 +91,7 @@
       </div>
     </div>
 
+    {% if not request.user.profili.vetem_shikim %}
     <div class="nav-grupi" data-grupi="blloqet">
       <button type="button" class="nav-section-label">📦 Blloqet e Myftinisë</button>
       <div class="nav-lidhjet">
@@ -105,6 +108,7 @@
         <a href="{% url 'evidenca_antaresise' %}" class="{% if faqja_aktive == 'evidenca' %}aktive{% endif %}"><span class="ikona">📈</span> Evidenca e antarësisë</a>
       </div>
     </div>
+    {% endif %}
 
     <div class="nav-grupi" data-grupi="analizat">
       <button type="button" class="nav-section-label">📊 Dashboard (analiza)</button>
@@ -121,7 +125,7 @@
       </div>
     </div>
 
-    {% if request.user.profili.mund_shikoje %}
+    {% if request.user.profili.mund_shikoje and not request.user.profili.vetem_shikim %}
     <div class="nav-grupi" data-grupi="komunikimi">
       <button type="button" class="nav-section-label">📣 Njoftimet &amp; borxhi</button>
       <div class="nav-lidhjet">

@@ -52,6 +52,9 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
 ## Domain rules (important)
 - **Roles** (`ProfilStafi.rol`): ADMIN, STAF (may register payments if allowed), MONITORUES (view only).
   Helpers in views: `është_admin`, `mund_shikoje`, `mund_regjistrojë`.
+  MONITORUES = "vetëm shikim" (imam, council chairman, every new staff member — default role): `MonitoruesMiddleware`
+  in `xhamia/middleware.py` allows only `FAQET_E_MONITORUESIT` (Puna: Antarësia, hyrëse, dalëse · Dashboard: Antarësia,
+  Fondi, Varrezat, Buxheti · Shtëpitë & pagesat lists/details/invoices) and blocks every POST; sidebar hides the rest.
 - **House accounts** (username `sh####`, `ProfilShtepi`): `xhamia/middleware.py` restricts them to the
   house portal and their own invoice PDFs only — keep this whitelist tight (it was a real security bug).
 - **Membership status** of a house = registered payments (`PagesaAntaresia`, each covers `viti..viti_deri`)
