@@ -6,6 +6,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block titulli %}Xhamia Pirok{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
+  <style>
+    /* Grupet e menysë (këtu, që të mos dalin kurrë butona të bardhë edhe me një main.css të vjetër në memorie) */
+    .sidebar button.nav-section-label { display: flex; align-items: center; justify-content: space-between; width: 100%;
+      background: transparent !important; border: 0; box-shadow: none; cursor: pointer; text-align: left; font-family: inherit;
+      font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px;
+      color: rgba(255,255,255,0.7) !important; padding: 14px 20px 6px 24px; margin: 0; -webkit-appearance: none; appearance: none; }
+    .sidebar button.nav-section-label:hover, .sidebar .nav-grupi.ka-aktive button.nav-section-label { color: #fff !important; }
+    .sidebar button.nav-section-label::after { content: '▾'; font-size: 12px; transition: transform .15s; }
+    .sidebar .nav-grupi.mbyllur button.nav-section-label::after { transform: rotate(-90deg); }
+    .sidebar .nav-grupi.mbyllur .nav-lidhjet { display: none; }
+    .sidebar .nav-grupi + .nav-grupi { border-top: 1px solid rgba(255,255,255,0.08); margin-top: 4px; }
+  </style>
   {% block stile %}{% endblock %}
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
