@@ -816,6 +816,47 @@ class Njoftim(models.Model):
         return f'{self.get_kanali_display()} — {self.titulli}'
 
 
+def _rruga_e_llogarise(llogaria, emri):
+    """faturat/myftinia/2026_<emri>.pdf — në dosjen e faturave (hyn te statistika e hapësirës dhe te ZIP-i)."""
+    return f'faturat/myftinia/{llogaria.viti}_{emri}'
+
+
+class LlogariaMyftinise(models.Model):
+    """Llogaria vjetore nga Myftinia (një herë në vit, një dokument): rrogat dhe kontributet e hoxhallarëve.
+    Qëndron pranë asaj që xhamia mblodhi, dorëzoi dhe iu kthye (5%) në pasqyrën vjetore të antarësisë."""
+    viti = models.PositiveSmallIntegerField(unique=True, verbose_name='Viti')
+    data_dokumentit = models.DateField(null=True, blank=True, verbose_name='Data e dokumentit')
+    rrogat_den = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Rrogat e hoxhallarëve (den)')
+    kontributet_den = models.DecimalField(max_digits=12, decimal_places=2, default=0,
+                                          verbose_name='Kontributet / sigurimet (den)')
+    tjera_den = models.DecimalField(max_digits=12, decimal_places=2, default=0, verbose_name='Të tjera sipas dokumentit (den)')
+    pershkrimi = models.CharField(max_length=200, blank=True, verbose_name='Për kë / përshkrimi',
+                                  help_text='p.sh. "Imami dhe mualimi, janar–dhjetor"')
+    dokumenti = models.FileField(upload_to=_rruga_e_llogarise, blank=True, max_length=200,
+                                 verbose_name='Dokumenti i Myftinisë (PDF / foto)')
+    shenime = models.TextField(blank=True, verbose_name='Shënime')
+    krijuar_me = models.DateTimeField(auto_now_add=True)
+    krijuar_nga = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+
+    class Meta:
+        ordering = ['-viti']
+        verbose_name = 'Llogaria vjetore e Myftinisë'
+        verbose_name_plural = 'Llogaritë vjetore të Myftinisë'
+
+    def __str__(self):
+        return f'Llogaria e Myftinisë {self.viti}'
+
+    @property
+    def gjithsej_den(self):
+        return (self.rrogat_den or 0) + (self.kontributet_den or 0) + (self.tjera_den or 0)
+
+    def delete(self, *args, **kwargs):
+        dokumenti = self.dokumenti
+        super().delete(*args, **kwargs)
+        if dokumenti:
+            dokumenti.delete(save=False)
+
+
 # ─── Blloku krijohet vetë kur regjistrohet pagesa e parë me një bllok të ri ────────────────────────────
 from django.db.models.signals import post_save  # noqa: E402
 

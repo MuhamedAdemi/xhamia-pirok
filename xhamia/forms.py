@@ -622,3 +622,21 @@ class BllokDorezimiForm(forms.ModelForm):
         fields = ['data_dorezimit', 'kembimi_den', 'dorezuar_den', 'kthyer_den', 'nr_nga', 'nr_deri', 'data_marrjes', 'shenime']
         widgets = {'data_dorezimit': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
                    'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
+
+
+class LlogariaMyftiniseForm(forms.ModelForm):
+    """Dokumenti vjetor i Myftinisë: rrogat dhe kontributet e hoxhallarëve (den) + skedari (PDF ≤ 3 MB / foto)."""
+
+    class Meta:
+        from .models import LlogariaMyftinise as _M
+        model = _M
+        fields = ['viti', 'data_dokumentit', 'rrogat_den', 'kontributet_den', 'tjera_den', 'pershkrimi', 'dokumenti', 'shenime']
+        widgets = {'data_dokumentit': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                   'shenime': forms.Textarea(attrs={'rows': 2})}
+
+    def clean_dokumenti(self):
+        from .dokumentet import prano
+        skedari = self.cleaned_data.get('dokumenti')
+        if skedari and hasattr(skedari, 'content_type'):
+            return prano(skedari)
+        return skedari

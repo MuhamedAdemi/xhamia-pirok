@@ -2225,3 +2225,79 @@ class RenditjaSipasBllokutDheEvidencaPersonaveTest(TestCase):
         ProfilStafi.objects.create(user=m, rol='MONITORUES')
         self.client.force_login(m)
         self.assertEqual(self.client.get(reverse('dashboard_personat')).status_code, 302)
+
+
+class FondiSipasPeriudhesDheLlogariaMyftiniseTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+
+    def _dhurate(self, blloku, nr, data, shuma='100'):
+        return PagesaFondi.objects.create(blloku=blloku, nr_fatures=nr, lloji='Fond Xhamie', emri_donatorit='Agim',
+                                          mbiemri_donatorit='Gashi', shuma=Decimal(shuma), monedha='EUR',
+                                          shuma_monedhe=Decimal(shuma), data_pageses=data, arktar=self.admin)
+
+    def test_periudhat_dhe_blloqet(self):
+        from .models import Harxhimi
+        from . import fondi
+        self._dhurate('1110', '000002', date(2026, 2, 10))
+        self._dhurate('1110', '000001', date(2026, 2, 3))
+        self._dhurate('1111', '000051', date(2026, 2, 20), '50')
+        self._dhurate('1111', '000052', date(2026, 5, 2), '30')
+        Harxhimi.objects.create(nr_fatures='1/26', marresi='EVN', lloji='Rrymë', burimi='FONDI', shuma_eur=Decimal('40'),
+                                monedha='EUR', shuma_monedhe=Decimal('40'), viti=2026, data_pageses=date(2026, 2, 25), arktar=self.admin)
+        t1 = fondi.periudha('t', 2026, 1)
+        self.assertEqual((t1['t_hyra'].eur, t1['t_dalje'].eur, t1['fundi'].eur), (Decimal('250'), Decimal('40'), Decimal('210')))
+        shkurti = t1['muajt'][1]
+        self.assertEqual([r['fatura'].split()[-1] for r in shkurti['hyrat']], ['000001', '000002', '000051'])
+        self.assertEqual([r['bllok_i_ri']['blloku'] for r in shkurti['hyrat'] if r['bllok_i_ri']], ['1110', '1111'])
+        self.assertEqual([(b['blloku'], b['sa'], b['totali'].eur) for b in t1['blloqet']],
+                         [('1110', 2, Decimal('200')), ('1111', 1, Decimal('50'))])
+        self.assertEqual(t1['llojet_dalje'][0][0], 'Rrymë')
+        g1 = fondi.periudha('g', 2026, 1)
+        self.assertEqual((len(g1['permbledhja']), g1['t_hyra'].eur), (6, Decimal('280')))
+        sh = fondi.periudha('sh', 2026, viti_nga=2025)
+        self.assertEqual([x['emri'] for x in sh['permbledhja']], ['2025', '2026'])
+        self.assertFalse(sh['me_hollesi'])
+        r = self.client.get(reverse('fletorja_fondit'), {'periudha': 't', 'viti': 2026, 'nr': 1})
+        self.assertContains(r, 'Tremujori 1 (Jan–Mar) 2026')
+        self.assertContains(r, 'Blloku <strong>1110</strong>')
+        self.assertContains(r, 'GJENDJA NË FUND TË PERIUDHËS')
+        for periudha in ('m', 't', 'g', 'v', 'sh'):
+            for formati in ('pdf', 'excel'):
+                r = self.client.get(reverse('fletorja_fondit'), {'periudha': periudha, 'viti': 2026, 'nr': 1,
+                                                                 'viti_nga': 2025, 'eksporto': formati})
+                self.assertEqual(r.status_code, 200, (periudha, formati))
+
+    def test_llogaria_vjetore_e_myftinise(self):
+        import shutil
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import LlogariaMyftinise
+        media = tempfile.mkdtemp()
+        try:
+            with self.settings(MEDIA_ROOT=media):
+                dok = SimpleUploadedFile('llogaria.pdf', b'%PDF-1.4 prove', content_type='application/pdf')
+                r = self.client.post(reverse('blloqet') + '?lloji=antaresia&viti=2026', {
+                    'veprimi': 'llogaria', 'viti': 2026, 'data_dokumentit': '2026-12-20', 'rrogat_den': '540000',
+                    'kontributet_den': '210000', 'tjera_den': '0', 'pershkrimi': 'Imami dhe mualimi', 'shenime': '',
+                    'dokumenti': dok})
+                self.assertEqual(r.status_code, 302)
+                ll = LlogariaMyftinise.objects.get(viti=2026)
+                self.assertEqual(ll.gjithsej_den, Decimal('750000'))
+                r = self.client.get(reverse('blloqet') + '?lloji=antaresia&viti=2026')
+                self.assertContains(r, 'Pasqyra e vitit 2026 me Myftininë')
+                self.assertContains(r, 'Rrogat e hoxhallarëve')
+                self.assertContains(r, '750.000 den')
+                r = self.client.get(reverse('dokumenti_myftinise', args=[ll.pk]))
+                self.assertEqual(b''.join(r.streaming_content), b'%PDF-1.4 prove')
+                self.assertEqual(self.client.get(reverse('blloqet') + '?viti=2026&eksporto=pdf').status_code, 200)
+                # monitoruesi nuk e hap dokumentin
+                m = User.objects.create_user('mon', password='x')
+                ProfilStafi.objects.create(user=m, rol='MONITORUES')
+                self.client.force_login(m)
+                self.assertEqual(self.client.get(reverse('dokumenti_myftinise', args=[ll.pk])).status_code, 302)
+                ll.delete()
+        finally:
+            shutil.rmtree(media, ignore_errors=True)

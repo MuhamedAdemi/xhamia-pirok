@@ -333,7 +333,7 @@ def pdf(viti, lloji='antaresia', me_pagesat=False):
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import LongTable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, TableStyle
+    from reportlab.platypus import KeepTogether, LongTable, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     from .raporti import fletorja_e_bllokut
 
     lista, _ = rreshtat(viti, lloji)
@@ -356,6 +356,26 @@ def pdf(viti, lloji='antaresia', me_pagesat=False):
     ]))
     pjeset = [Paragraph(f'Raporti i Fondit të Antarësisë Xhamia Pirok (HYRJET) e vitit {viti}', titulli), Spacer(1, 4),
               Paragraph(f'Periudha 01/01/{viti} deri 31/12/{viti}', nen), Spacer(1, 12), tabela]
+    if lloji == 'antaresia':   # pasqyra me Myftininë: dorëzuar, 5%, rrogat dhe kontributet (dokumenti vjetor)
+        from .models import LlogariaMyftinise
+        ll = LlogariaMyftinise.objects.filter(viti=viti).first()
+        rr = [['Pasqyra me Myftininë', 'den'],
+              ['Dorëzuar në Myftini', _n(s['dorezuar_den'], 'MKD') or '–'],
+              ['Na u kthye (5%)', _n(s['kthyer_den'], 'MKD') or '–']]
+        if ll:
+            rr += [['Rrogat e hoxhallarëve (dokumenti i Myftinisë)', _n(ll.rrogat_den, 'MKD') or '–'],
+                   ['Kontributet / sigurimet', _n(ll.kontributet_den, 'MKD') or '–']]
+            if ll.tjera_den:
+                rr.append(['Të tjera', _n(ll.tjera_den, 'MKD')])
+            rr.append(['Gjithsej rroga + kontribute', _n(ll.gjithsej_den, 'MKD')])
+        t = Table(rr, colWidths=[10 * cm, 4 * cm])
+        t.setStyle(TableStyle([
+            ('FONT', (0, 0), (-1, -1), 'Helvetica', 9), ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 9),
+            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#E8E8E8')), ('ALIGN', (1, 0), (1, -1), 'RIGHT'),
+            ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#888888')),
+            ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3)]
+            + ([('FONT', (0, -1), (-1, -1), 'Helvetica-Bold', 9)] if ll else [])))
+        pjeset += [Spacer(1, 14), KeepTogether([t])]
     if me_pagesat:
         for r in lista:
             pagesat, totali, mungojne = fletorja_e_bllokut(r['b'].blloku, lloji)

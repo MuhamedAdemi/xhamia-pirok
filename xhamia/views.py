@@ -377,28 +377,42 @@ def regjistri(request):
 
 @login_required
 def fletorja_fondit(request):
-    """Fondi muaj për muaj: gjendja në fillim, hyrat, daljet, bilanci dhe gjendja në fund (ose gjithë viti)."""
+    """Fondi për çdo periudhë (muaj · 3-mujor · 6-mujor · vit · disa vite): gjendja në fillim, hyrat të ndara sipas
+    bllokut, daljet, bilanci dhe gjendja në fund; sipas bllokut dhe sipas llojit ("për çka"). Faqe, PDF, Excel."""
     from . import fondi
     sot = timezone.localdate()
-    try:
-        viti = int(request.GET.get('viti', sot.year))
-        muaji = int(request.GET.get('muaji', sot.month))
-    except ValueError:
-        viti, muaji = sot.year, sot.month
-    muaji = muaji if 1 <= muaji <= 12 else 0     # 0 = gjithë viti
-    emri = f'fondi_{viti}' + (f'_{muaji:02d}' if muaji else '')
+
+    def numri(emri, parazgjedhur):
+        try:
+            return int(request.GET.get(emri) or parazgjedhur)
+        except ValueError:
+            return parazgjedhur
+
+    viti = numri('viti', sot.year)
+    lloji = request.GET.get('periudha', '')
+    if lloji not in dict(fondi.PERIUDHAT):          # lidhjet e vjetra: ?muaji=10 (muaj) / ?muaji=0 (vit)
+        muaji_vjeter = numri('muaji', sot.month)
+        lloji = 'm' if 1 <= muaji_vjeter <= 12 else 'v'
+        nr = muaji_vjeter if lloji == 'm' else 1
+    else:
+        nr = numri('nr', {'m': sot.month, 't': (sot.month - 1) // 3 + 1, 'g': 1 if sot.month <= 6 else 2}.get(lloji, 1))
+    viti_nga = numri('viti_nga', viti - 2)
+    d = fondi.periudha(lloji, viti, nr, viti_nga)
+    emri = 'fondi_' + d['emri'].lower().replace(' ', '_').replace('(', '').replace(')', '').replace('–', '-')
     if request.GET.get('eksporto') == 'pdf':
-        resp = HttpResponse(fondi.pdf(viti, muaji or None), content_type='application/pdf')
+        resp = HttpResponse(fondi.pdf_periudhe(d), content_type='application/pdf')
         resp['Content-Disposition'] = f'attachment; filename="{emri}.pdf"'
         return resp
     if request.GET.get('eksporto') == 'excel':
-        resp = HttpResponse(fondi.excel(viti, muaji or None),
+        resp = HttpResponse(fondi.excel_periudhe(d),
                             content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
         resp['Content-Disposition'] = f'attachment; filename="{emri}.xlsx"'
         return resp
     return render(request, 'dashboard/fondi_mujor.html', {
-        'd': fondi.muaji(viti, muaji) if muaji else fondi.viti_i_plote(viti),
-        'viti': viti, 'muaji': muaji, 'muajt': list(enumerate(raporti.MUAJT, 1)),
+        'd': d, 'viti': viti, 'nr': nr, 'periudha': lloji, 'viti_nga': viti_nga, 'periudhat': fondi.PERIUDHAT,
+        'muajt': list(enumerate(raporti.MUAJT, 1)),
+        'tremujoret': [(1, 'T1 (Jan–Mar)'), (2, 'T2 (Pri–Qer)'), (3, 'T3 (Kor–Sht)'), (4, 'T4 (Tet–Dhj)')],
+        'gjashtemujoret': [(1, 'G1 (Jan–Qer)'), (2, 'G2 (Kor–Dhj)')],
         'vitit_lista': list(range(2020, sot.year + 2)), 'faqja_aktive': 'fondi_mujor',
     })
 
@@ -548,6 +562,22 @@ def blloqet_faqja(request):
         elif veprimi == 'anulo':
             request.session.pop('importi_blloqeve', None)
             return redirect(kthimi)
+        elif veprimi == 'llogaria' and është_admin(request.user):
+            from .forms import LlogariaMyftiniseForm
+            from .models import LlogariaMyftinise
+            ekzistuese = LlogariaMyftinise.objects.filter(viti=request.POST.get('viti') or 0).first()
+            dokumenti_vjeter = ekzistuese.dokumenti.name if ekzistuese and ekzistuese.dokumenti else ''
+            form_llogaria = LlogariaMyftiniseForm(request.POST, request.FILES, instance=ekzistuese)
+            if form_llogaria.is_valid():
+                ll = form_llogaria.save(commit=False)
+                ll.krijuar_nga = ll.krijuar_nga or request.user
+                ll.save()
+                if dokumenti_vjeter and ll.dokumenti.name != dokumenti_vjeter:
+                    ll.dokumenti.storage.delete(dokumenti_vjeter)   # dokumenti i zëvendësuar
+                messages.success(request, f'Llogaria e Myftinisë për {ll.viti} u ruajt.')
+                return redirect(f"{reverse('blloqet')}?lloji=antaresia&viti={ll.viti}#llogaria")
+            messages.error(request, 'Llogaria nuk u ruajt: ' + '; '.join(e for v in form_llogaria.errors.values() for e in v))
+            return redirect(kthimi + '#llogaria')
     if form is None and mund:
         initial = {'viti': viti}
         if request.GET.get('shto'):
@@ -574,8 +604,38 @@ def blloqet_faqja(request):
         'mbulimi': list(reversed(analiza.antaresia(timezone.localdate().year)['mbulimi'])),
         'eshte_admin': është_admin(request.user),
         'parapamja': blloqet.deserializo(parapamja) if parapamja else None, 'gabimet_importit': gabimet_importit,
+        **_pasqyra_me_myftinine(viti, stat, lloji, request.user),
         'faqja_aktive': 'blloqet',
     })
+
+
+def _pasqyra_me_myftinine(viti, stat, lloji, user):
+    """Antarësia e vitit: mbledhur → dorëzuar (den) → 5% e kthyer → rrogat e kontributet nga dokumenti i Myftinisë."""
+    if lloji != 'antaresia':
+        return {}
+    from .forms import LlogariaMyftiniseForm
+    from .models import LlogariaMyftinise
+    llogaria = LlogariaMyftinise.objects.filter(viti=viti).first()
+    dorezuar = stat.get('dorezuar_den') or 0
+    return {
+        'llogaria': llogaria,
+        'pjesa_e_rrogave': round(100 * llogaria.gjithsej_den / dorezuar) if llogaria and dorezuar else None,
+        'form_llogaria': (LlogariaMyftiniseForm(instance=llogaria, initial=None if llogaria else {'viti': viti})
+                          if është_admin(user) else None),
+    }
+
+
+@login_required
+def dokumenti_myftinise(request, pk):
+    """Dokumenti i skanuar i llogarisë vjetore të Myftinisë — vetëm për stafin që sheh blloqet."""
+    if not mund_shikoje(request.user):
+        return redirect('dashboard')
+    from django.http import FileResponse, Http404
+    from .models import LlogariaMyftinise
+    ll = get_object_or_404(LlogariaMyftinise, pk=pk)
+    if not ll.dokumenti or not ll.dokumenti.storage.exists(ll.dokumenti.name):
+        raise Http404('Dokumenti nuk gjendet.')
+    return FileResponse(ll.dokumenti.open('rb'), filename=Path(ll.dokumenti.name).name)
 
 
 @login_required

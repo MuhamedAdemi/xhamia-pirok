@@ -2,127 +2,113 @@
 {% load shumat %}
 {% block titulli %}Fletorja e Fondit — Xhamia Pirok{% endblock %}
 
+{% block stile %}<style>
+  .periudha-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+  .periudha-chips a { padding: 7px 13px; border-radius: 999px; border: 1px solid var(--kufiri, #d6d3cc); background: #fff;
+    text-decoration: none; color: inherit; font-size: 13.5px; }
+  .periudha-chips a.aktiv { background: #2D5A1B; border-color: #2D5A1B; color: #fff; font-weight: 600; }
+  .muaj-detaje { margin-bottom: 14px; border: 1px solid var(--kufiri, #e4e1da); border-radius: 12px; background: #fff; }
+  .muaj-detaje > summary { cursor: pointer; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; list-style: none; }
+  .muaj-detaje > summary::-webkit-details-marker { display: none; }
+  .muaj-detaje > summary::before { content: '▸'; color: #888; }
+  .muaj-detaje[open] > summary::before { content: '▾'; }
+  .muaj-detaje > summary strong { font-size: 15.5px; min-width: 140px; }
+  .muaj-detaje > summary span { font-size: 13px; color: #555; }
+  .muaj-detaje .brenda { padding: 0 12px 12px; }
+  .muaj-detaje h6 { margin: 12px 4px 6px; font-size: 13.5px; }
+  .dy-kolona { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .dy-kolona { grid-template-columns: 1fr; } }
+  @media print { .muaj-detaje { break-inside: auto; } .muaj-detaje > summary::before { content: ''; } }
+</style>{% endblock %}
+
 {% block kontent %}
 <div class="page-header">
   <div>
-    <h2>💰 Fletorja e Fondit — {% if muaji %}{{ d.emri }}{% else %}viti {{ viti }}{% endif %}</h2>
-    <p>Hyrat (donacionet e Fondit), daljet (harxhimet me buxhet "Fondi i Xhamisë"), bilanci dhe gjendja — muaj për muaj</p>
+    <h2>💰 Fletorja e Fondit — {{ d.emri }}</h2>
+    <p>Hyrat (donacionet, të ndara sipas bllokut të faturave) dhe daljet (harxhimet nga Fondi) — me gjendjen në fillim dhe në fund</p>
   </div>
 </div>
 
 <div class="card" style="margin-bottom:20px;">
-  <form method="get" class="filtrat no-print">
+  <form method="get" class="filtrat no-print" style="flex-wrap:wrap; gap:10px;">
+    <input type="hidden" name="periudha" value="{{ periudha }}">
+    <div class="periudha-chips">
+      {% for k, e in periudhat %}<a href="?periudha={{ k }}&viti={{ viti }}" class="{% if k == periudha %}aktiv{% endif %}">{{ e }}</a>{% endfor %}
+    </div>
+    {% if periudha == 'sh' %}
+    <label class="tekst-dytësor" style="align-self:center;">prej</label>
+    <select name="viti_nga" onchange="this.form.submit()">{% for v in vitit_lista %}<option value="{{ v }}" {% if v == viti_nga %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+    <label class="tekst-dytësor" style="align-self:center;">deri</label>
+    {% endif %}
     <select name="viti" onchange="this.form.submit()">
       {% for v in vitit_lista %}<option value="{{ v }}" {% if v == viti %}selected{% endif %}>{{ v }}</option>{% endfor %}
     </select>
-    <select name="muaji" onchange="this.form.submit()">
-      <option value="0" {% if not muaji %}selected{% endif %}>Gjithë viti (përmbledhje)</option>
-      {% for nr, emri in muajt %}<option value="{{ nr }}" {% if nr == muaji %}selected{% endif %}>{{ emri }}</option>{% endfor %}
-    </select>
+    {% if periudha == 'm' %}<select name="nr" onchange="this.form.submit()">{% for k, e in muajt %}<option value="{{ k }}" {% if k == nr %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+    {% elif periudha == 't' %}<select name="nr" onchange="this.form.submit()">{% for k, e in tremujoret %}<option value="{{ k }}" {% if k == nr %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>
+    {% elif periudha == 'g' %}<select name="nr" onchange="this.form.submit()">{% for k, e in gjashtemujoret %}<option value="{{ k }}" {% if k == nr %}selected{% endif %}>{{ e }}</option>{% endfor %}</select>{% endif %}
     <button type="submit" name="eksporto" value="pdf" class="btn-kryesor btn-sm">📄 PDF për printim</button>
     <button type="submit" name="eksporto" value="excel" class="btn-dytësor btn-sm">📊 Excel</button>
-    <button type="button" class="btn-dytësor btn-sm" onclick="window.print()">🖨️ Printo</button>
+    <button type="button" class="btn-dytësor btn-sm" onclick="document.querySelectorAll('.muaj-detaje').forEach(function(x){x.open=true}); window.print()">🖨️ Printo</button>
   </form>
 </div>
 
-{% if muaji %}
 <div class="grid-4" style="margin-bottom:20px;">
-  <div class="stat-card kafe"><div class="stat-label">Gjendja në fillim</div><div class="stat-vlera kafe">{{ d.fillimi.eur|euro }}</div><div class="stat-nën">nga muajt e kaluar</div></div>
-  <div class="stat-card gjelbër"><div class="stat-label">Hyrat</div><div class="stat-vlera gjelbër">{{ d.t_hyra.eur|euro }}</div><div class="stat-nën">{{ d.t_hyra.nr }} pagesa</div></div>
+  <div class="stat-card kafe"><div class="stat-label">Gjendja në fillim</div><div class="stat-vlera kafe">{{ d.fillimi.eur|euro }}</div><div class="stat-nën">më {{ d.nga|date:"d.m.Y" }}</div></div>
+  <div class="stat-card gjelbër"><div class="stat-label">Hyrat</div><div class="stat-vlera gjelbër">{{ d.t_hyra.eur|euro }}</div><div class="stat-nën">{{ d.t_hyra.nr }} pagesa · {{ d.blloqet|length }} blloqe</div></div>
   <div class="stat-card portokalli"><div class="stat-label">Daljet</div><div class="stat-vlera" style="color:var(--gabim);">{{ d.t_dalje.eur|euro }}</div><div class="stat-nën">{{ d.t_dalje.nr }} harxhime</div></div>
-  <div class="stat-card blu"><div class="stat-label">Gjendja në fund</div><div class="stat-vlera" style="color:#007AFF;">{{ d.fundi.eur|euro }}</div><div class="stat-nën">bilanci i muajit {{ d.bilanci.eur|euro }}</div></div>
+  <div class="stat-card blu"><div class="stat-label">Gjendja në fund</div><div class="stat-vlera" style="color:#007AFF;">{{ d.fundi.eur|euro }}</div><div class="stat-nën">bilanci {{ d.bilanci.eur|euro }}</div></div>
 </div>
 
+<div class="dy-kolona" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header"><h5>⚖️ Bilanci — {{ d.emri }}</h5></div>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami tabela-regjistri fondi-bilanci">
+        <thead><tr><th></th>{% for m in d.monedhat %}<th class="djathtas">{% if m == 'MKD' %}Denarë{% elif m == 'EUR' %}Euro{% elif m == 'CHF' %}Franga{% else %}Dollar{% endif %}</th>{% endfor %}<th class="djathtas">Gjithsej në €</th></tr></thead>
+        <tbody>
+          {% for etiketa, g in d.rreshtat_bilanci %}
+          <tr class="{% if forloop.last %}rresht-total total-gjithsej{% elif forloop.counter == 4 %}rresht-total total-kumulativ{% endif %}"><td>{{ etiketa }}</td>
+            {% for m in d.monedhat %}<td class="djathtas">{% for k, v in g.shumat.items %}{% if k == m %}{{ v|shuma:m|default:"–" }}{% endif %}{% endfor %}</td>{% endfor %}
+            <td class="djathtas">{{ g.eur|shuma:"EUR"|default:"–" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card" style="border:2px solid #E6C35C;">
+    <div class="card-header" style="background:#FFF7DD;"><h5>🌙 Zekati — i dedikuar për mektebin, jo fond i lirë</h5></div>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami tabela-regjistri fondi-bilanci">
+        <thead><tr><th></th><th class="djathtas">Në fillim</th><th class="djathtas">+ Hyra</th><th class="djathtas">− Dalje</th><th class="djathtas">= Në fund</th></tr></thead>
+        <tbody>
+          <tr><td>🌙 Zekati</td><td class="djathtas">{{ d.zekati.fillimi.eur|shuma:"EUR"|default:"0 €" }}</td>
+            <td class="djathtas">{{ d.zekati.hyra.eur|shuma:"EUR"|default:"–" }}</td><td class="djathtas">{{ d.zekati.dalje.eur|shuma:"EUR"|default:"–" }}</td>
+            <td class="djathtas"><strong>{{ d.zekati.fundi.eur|shuma:"EUR"|default:"0 €" }}</strong></td></tr>
+          <tr class="rresht-total total-muaj"><td>💰 Fondi i lirë (gjendja − zekati)</td><td></td><td></td><td></td>
+            <td class="djathtas">{{ d.i_lire.eur|shuma:"EUR"|default:"0 €" }}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+{% if d.permbledhja %}
 <div class="card" style="margin-bottom:20px;">
-  <div class="card-header"><h5>📥 Hyrat — donacionet e Fondit</h5></div>
-  <div style="overflow-x:auto;">
-    <table class="tabela-xhami tabela-regjistri">
-      <thead><tr><th>Nr.</th><th>Paguesi</th><th>Lloji / arsyeja</th><th>Fatura</th><th>Data</th>
-        {% for m in d.monedhat %}<th class="djathtas">{% if m == 'MKD' %}Denarë{% elif m == 'EUR' %}Euro{% elif m == 'CHF' %}Franga{% else %}Dollar{% endif %}</th>{% endfor %}</tr></thead>
-      <tbody>
-        {% for r in d.hyrat %}
-        <tr><td class="tekst-dytësor">{{ r.nr }}</td><td><a href="{{ r.pagese.get_absolute_url }}">{{ r.emri }}</a></td><td>{% if r.zekat %}🌙 {% endif %}{{ r.pershkrimi }}</td>
-          <td>{{ r.fatura }}</td><td>{{ r.data|date:"d.m.y" }}</td>
-          {% for m in d.monedhat %}<td class="djathtas">{% for k, v in r.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
-        {% empty %}<tr><td colspan="9" class="tekst-dytësor" style="text-align:center; padding:20px;">Asnjë donacion këtë muaj.</td></tr>
-        {% endfor %}
-        <tr class="rresht-total total-muaj"><td></td><td colspan="4">Totali i hyrave · {{ d.t_hyra.nr }}</td>
-          {% for m in d.monedhat %}<td class="djathtas">{% for k, v in d.t_hyra.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<div class="card" style="margin-bottom:20px;">
-  <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;"><h5>📤 Daljet — harxhimet nga Fondi (kliko për fletëpagesën)</h5>
-    <a href="{% url 'shto_harxhim' %}?burimi=FONDI" class="btn-dytësor btn-sm no-print">+ Regjistro dalje</a></div>
-  <div style="overflow-x:auto;">
-    <table class="tabela-xhami tabela-regjistri">
-      <thead><tr><th>Nr.</th><th>Firma / personi fizik</th><th>Për çka</th><th>Nr.</th><th>Data</th>
-        {% for m in d.monedhat %}<th class="djathtas">{% if m == 'MKD' %}Denarë{% elif m == 'EUR' %}Euro{% elif m == 'CHF' %}Franga{% else %}Dollar{% endif %}</th>{% endfor %}</tr></thead>
-      <tbody>
-        {% for r in d.daljet %}
-        <tr><td class="tekst-dytësor">{{ r.nr }}</td><td><a href="{{ r.pagese.get_absolute_url }}">{{ r.emri }}</a></td><td>{% if r.zekat %}🌙 {% endif %}{{ r.pershkrimi }}</td>
-          <td>{{ r.fatura }}</td><td>{{ r.data|date:"d.m.y" }}</td>
-          {% for m in d.monedhat %}<td class="djathtas">{% for k, v in r.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
-        {% empty %}<tr><td colspan="9" class="tekst-dytësor" style="text-align:center; padding:20px;">Asnjë harxhim nga Fondi këtë muaj. <a href="{% url 'shto_harxhim' %}?burimi=FONDI">+ Regjistro dalje</a></td></tr>
-        {% endfor %}
-        <tr class="rresht-total total-tremujor"><td></td><td colspan="4">Totali i daljeve · {{ d.t_dalje.nr }}</td>
-          {% for m in d.monedhat %}<td class="djathtas">{% for k, v in d.t_dalje.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-
-<div class="card">
-  <div class="card-header"><h5>⚖️ Bilanci — {{ d.emri }}</h5></div>
+  <div class="card-header"><h5>📊 {% if periudha == 'sh' %}Vit për vit — kliko një vit{% else %}Muaj për muaj — kliko një muaj për ta hapur veç{% endif %}</h5></div>
   <div style="overflow-x:auto;">
     <table class="tabela-xhami tabela-regjistri fondi-bilanci">
-      <thead><tr><th></th>{% for m in d.monedhat %}<th class="djathtas">{% if m == 'MKD' %}Denarë{% elif m == 'EUR' %}Euro{% elif m == 'CHF' %}Franga{% else %}Dollar{% endif %}</th>{% endfor %}<th class="djathtas">Gjithsej në €</th></tr></thead>
-      <tbody>
-        {% for etiketa, g in d.rreshtat_bilanci %}
-        <tr class="{% if forloop.last %}rresht-total total-gjithsej{% elif forloop.counter == 4 %}rresht-total total-kumulativ{% endif %}"><td>{{ etiketa }}</td>
-          {% for m in d.monedhat %}<td class="djathtas">{% for k, v in g.shumat.items %}{% if k == m %}{{ v|shuma:m|default:"–" }}{% endif %}{% endfor %}</td>{% endfor %}
-          <td class="djathtas">{{ g.eur|shuma:"EUR"|default:"–" }}</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-</div>
-
-
-<div class="card" style="margin-top:20px; border:2px solid #E6C35C;">
-  <div class="card-header" style="background:#FFF7DD;"><h5>🌙 Zekati — i dedikuar për mektebin (Kur'ane, nxënës…), jo fond i lirë</h5></div>
-  <div style="overflow-x:auto;">
-    <table class="tabela-xhami tabela-regjistri fondi-bilanci">
-      <thead><tr><th></th><th class="djathtas">Gjendja në fillim</th><th class="djathtas">+ Hyra</th><th class="djathtas">− Dalje</th><th class="djathtas">= Gjendja në fund</th></tr></thead>
-      <tbody>
-        <tr><td>🌙 Zekati</td><td class="djathtas">{{ d.zekati.fillimi.eur|shuma:"EUR"|default:"0 €" }}</td>
-          <td class="djathtas">{{ d.zekati.hyra.eur|shuma:"EUR"|default:"–" }}</td><td class="djathtas">{{ d.zekati.dalje.eur|shuma:"EUR"|default:"–" }}</td>
-          <td class="djathtas"><strong>{{ d.zekati.fundi.eur|shuma:"EUR"|default:"0 €" }}</strong></td></tr>
-        <tr class="rresht-total total-muaj"><td>💰 Fondi i lirë (gjendja − zekati)</td><td></td><td></td><td></td>
-          <td class="djathtas">{{ d.i_lire.eur|shuma:"EUR"|default:"0 €" }}</td></tr>
-      </tbody>
-    </table>
-  </div>
-</div>
-{% else %}
-<div class="card">
-  <div class="card-header"><h5>📊 Përmbledhja e vitit {{ viti }} — kliko një muaj për hollësitë</h5></div>
-  <div style="overflow-x:auto;">
-    <table class="tabela-xhami tabela-regjistri fondi-bilanci">
-      <thead><tr><th>Muaji</th><th class="djathtas">Hyra den</th><th class="djathtas">Hyra €</th><th class="djathtas">Hyra gjithsej €</th>
+      <thead><tr><th>{% if periudha == 'sh' %}Viti{% else %}Muaji{% endif %}</th><th class="djathtas">Hyra den</th><th class="djathtas">Hyra €</th><th class="djathtas">Hyra gjithsej €</th>
         <th class="djathtas">Dalje den</th><th class="djathtas">Dalje €</th><th class="djathtas">Dalje gjithsej €</th>
         <th class="djathtas">Bilanci €</th><th class="djathtas">Gjendja në fund €</th></tr></thead>
       <tbody>
-        <tr class="rresht-total total-bllok"><td colspan="8">Gjendja në fillim të vitit</td><td class="djathtas">{{ d.fillimi.eur|shuma:"EUR"|default:"0 €" }}</td></tr>
-        {% for m in d.muajt %}
-        <tr{% if m.kumulativ %} class="rresht-total total-kumulativ"{% endif %}><td>{% if m.kumulativ %}{{ m.emri }}{% else %}<a href="?viti={{ viti }}&muaji={{ m.muaji }}">{{ m.emri }}</a>{% endif %}</td>
+        <tr class="rresht-total total-bllok"><td colspan="8">Gjendja në fillim</td><td class="djathtas">{{ d.fillimi.eur|shuma:"EUR"|default:"0 €" }}</td></tr>
+        {% for m in d.permbledhja %}
+        <tr{% if m.kumulativ %} class="rresht-total total-kumulativ"{% endif %}><td>{% if m.kumulativ %}{{ m.emri }}{% else %}<a href="{{ m.lidhja }}">{{ m.emri }}</a>{% endif %}</td>
           <td class="djathtas">{{ m.hyra.shumat.MKD|shuma:"MKD" }}</td><td class="djathtas">{{ m.hyra.shumat.EUR|shuma:"EUR" }}</td><td class="djathtas">{{ m.hyra.eur|shuma:"EUR" }}</td>
           <td class="djathtas">{{ m.dalje.shumat.MKD|shuma:"MKD" }}</td><td class="djathtas">{{ m.dalje.shumat.EUR|shuma:"EUR" }}</td><td class="djathtas">{{ m.dalje.eur|shuma:"EUR" }}</td>
           <td class="djathtas">{{ m.bilanci.eur|shuma:"EUR" }}</td><td class="djathtas">{{ m.fundi.eur|shuma:"EUR" }}</td></tr>
         {% endfor %}
-        <tr class="rresht-total total-gjithsej"><td>GJITHSEJ {{ viti }}</td>
+        <tr class="rresht-total total-gjithsej"><td>GJITHSEJ {% if periudha == 'v' %}{{ viti }}{% else %}{{ d.emri }}{% endif %}</td>
           <td class="djathtas">{{ d.t_hyra.shumat.MKD|shuma:"MKD" }}</td><td class="djathtas">{{ d.t_hyra.shumat.EUR|shuma:"EUR" }}</td><td class="djathtas">{{ d.t_hyra.eur|shuma:"EUR" }}</td>
           <td class="djathtas">{{ d.t_dalje.shumat.MKD|shuma:"MKD" }}</td><td class="djathtas">{{ d.t_dalje.shumat.EUR|shuma:"EUR" }}</td><td class="djathtas">{{ d.t_dalje.eur|shuma:"EUR" }}</td>
           <td class="djathtas">{{ d.bilanci.eur|shuma:"EUR" }}</td><td class="djathtas">{{ d.fundi.eur|shuma:"EUR" }}</td></tr>
@@ -130,22 +116,94 @@
     </table>
   </div>
 </div>
+{% endif %}
 
-<div class="card" style="margin-top:20px; border:2px solid #E6C35C;">
-  <div class="card-header" style="background:#FFF7DD;"><h5>🌙 Zekati — i dedikuar për mektebin (Kur'ane, nxënës…), jo fond i lirë</h5></div>
+<div class="card" style="margin-bottom:20px;">
+  <div class="card-header"><h5>📦 Hyrat sipas bllokut të faturave</h5></div>
   <div style="overflow-x:auto;">
-    <table class="tabela-xhami tabela-regjistri fondi-bilanci">
-      <thead><tr><th></th><th class="djathtas">Gjendja në fillim</th><th class="djathtas">+ Hyra</th><th class="djathtas">− Dalje</th><th class="djathtas">= Gjendja në fund</th></tr></thead>
+    <table class="tabela-xhami tabela-regjistri">
+      <thead><tr><th>Blloku</th><th>Faturat</th><th class="djathtas">Pagesa</th>
+        {% for m in d.monedhat %}<th class="djathtas">{% if m == 'MKD' %}Denarë{% elif m == 'EUR' %}Euro{% elif m == 'CHF' %}Franga{% else %}Dollar{% endif %}</th>{% endfor %}<th class="djathtas">Gjithsej €</th></tr></thead>
       <tbody>
-        <tr><td>🌙 Zekati</td><td class="djathtas">{{ d.zekati.fillimi.eur|shuma:"EUR"|default:"0 €" }}</td>
-          <td class="djathtas">{{ d.zekati.hyra.eur|shuma:"EUR"|default:"–" }}</td><td class="djathtas">{{ d.zekati.dalje.eur|shuma:"EUR"|default:"–" }}</td>
-          <td class="djathtas"><strong>{{ d.zekati.fundi.eur|shuma:"EUR"|default:"0 €" }}</strong></td></tr>
-        <tr class="rresht-total total-muaj"><td>💰 Fondi i lirë (gjendja − zekati)</td><td></td><td></td><td></td>
-          <td class="djathtas">{{ d.i_lire.eur|shuma:"EUR"|default:"0 €" }}</td></tr>
+        {% for b in d.blloqet %}
+        <tr><td>{% if b.blloku %}<a href="{% url 'fletorja_bllokut' %}?lloji=fondi&blloku={{ b.blloku }}"><strong>📦 {{ b.blloku }}</strong></a>{% else %}Pa bllok{% endif %}</td>
+          <td>{{ b.nga }}–{{ b.deri }}</td><td class="djathtas">{{ b.sa }}</td>
+          {% for m in d.monedhat %}<td class="djathtas">{% for k, v in b.totali.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}
+          <td class="djathtas">{{ b.totali.eur|shuma:"EUR" }}</td></tr>
+        {% empty %}<tr><td colspan="8" class="tekst-dytësor" style="text-align:center; padding:16px;">Asnjë donacion në këtë periudhë.</td></tr>{% endfor %}
       </tbody>
     </table>
   </div>
 </div>
-<p class="ndihma" style="margin-top:10px;">"Gjithsej €" përfshin edhe frangat/dollarët e kthyer në €. Shumat negative = më shumë dalje se hyrje.</p>
+
+<div class="dy-kolona" style="margin-bottom:20px;">
+  <div class="card">
+    <div class="card-header"><h5>📥 Hyrat sipas llojit</h5></div>
+    <table class="tabela-xhami tabela-regjistri">
+      <thead><tr><th>Lloji</th><th class="djathtas">Sa</th><th class="djathtas">Den</th><th class="djathtas">€</th><th class="djathtas">Gjithsej €</th></tr></thead>
+      <tbody>{% for emri, t in d.llojet_hyra %}<tr><td>{{ emri }}</td><td class="djathtas">{{ t.nr }}</td><td class="djathtas">{{ t.shumat.MKD|shuma:"MKD" }}</td><td class="djathtas">{{ t.shumat.EUR|shuma:"EUR" }}</td><td class="djathtas"><strong>{{ t.eur|shuma:"EUR" }}</strong></td></tr>
+        {% empty %}<tr><td colspan="5" class="tekst-dytësor">—</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-header"><h5>📤 Daljet sipas llojit — për çka u pagua</h5></div>
+    <table class="tabela-xhami tabela-regjistri">
+      <thead><tr><th>Për çka</th><th class="djathtas">Sa</th><th class="djathtas">Den</th><th class="djathtas">€</th><th class="djathtas">Gjithsej €</th></tr></thead>
+      <tbody>{% for emri, t in d.llojet_dalje %}<tr><td>{{ emri }}</td><td class="djathtas">{{ t.nr }}</td><td class="djathtas">{{ t.shumat.MKD|shuma:"MKD" }}</td><td class="djathtas">{{ t.shumat.EUR|shuma:"EUR" }}</td><td class="djathtas"><strong>{{ t.eur|shuma:"EUR" }}</strong></td></tr>
+        {% empty %}<tr><td colspan="5" class="tekst-dytësor">—</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</div>
+
+{% if d.me_hollesi %}
+<h3 style="margin:24px 0 10px;">📅 Hyrat dhe daljet muaj për muaj</h3>
+{% for x in d.muajt %}
+<details class="muaj-detaje" {% if periudha == 'm' or periudha == 't' %}open{% endif %}>
+  <summary><strong>{{ x.emri }}</strong>
+    <span>në fillim {{ x.fillimi.eur|shuma:"EUR"|default:"0 €" }}</span>
+    <span style="color:#38761D;">+ hyra {{ x.hyra.eur|shuma:"EUR"|default:"0 €" }} ({{ x.hyra.nr }})</span>
+    <span style="color:#C00000;">− dalje {{ x.dalje.eur|shuma:"EUR"|default:"0 €" }} ({{ x.dalje.nr }})</span>
+    <span><strong style="min-width:0; font-size:13.5px;">= në fund {{ x.fundi.eur|shuma:"EUR"|default:"0 €" }}</strong></span></summary>
+  <div class="brenda">
+    <h6>📥 Hyrat — sipas bllokut dhe nr. të faturës</h6>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami tabela-regjistri">
+        <thead><tr><th>Nr.</th><th>Paguesi</th><th>Lloji / arsyeja</th><th>Fatura</th><th>Data</th>
+          {% for m in d.monedhat %}<th class="djathtas">{% if m == 'MKD' %}Denarë{% elif m == 'EUR' %}Euro{% elif m == 'CHF' %}Franga{% else %}Dollar{% endif %}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for r in x.hyrat %}
+          {% if r.bllok_i_ri %}<tr class="rresht-blloku"><td colspan="{{ d.monedhat|length|add:5 }}">{% if r.bllok_i_ri.blloku %}📦 Blloku <strong>{{ r.bllok_i_ri.blloku }}</strong> <span>· nr {{ r.bllok_i_ri.nga }}–{{ r.bllok_i_ri.deri }} · {{ r.bllok_i_ri.sa }} pagesa ·</span> {% for m in d.monedhat %}{% for k, v in r.bllok_i_ri.totali.shumat.items %}{% if k == m and v %}{{ v|shuma:m }} {% endif %}{% endfor %}{% endfor %}{% else %}Pa bllok <span>· {{ r.bllok_i_ri.sa }} pagesa</span>{% endif %}</td></tr>{% endif %}
+          <tr><td class="tekst-dytësor">{{ r.nr }}</td><td><a href="{{ r.pagese.get_absolute_url }}">{{ r.emri }}</a></td><td>{% if r.zekat %}🌙 {% endif %}{{ r.pershkrimi }}</td>
+            <td>{{ r.fatura }}</td><td>{{ r.data|date:"d.m.y" }}</td>
+            {% for m in d.monedhat %}<td class="djathtas">{% for k, v in r.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
+          {% empty %}<tr><td colspan="{{ d.monedhat|length|add:5 }}" class="tekst-dytësor" style="text-align:center; padding:14px;">Asnjë donacion këtë muaj.</td></tr>
+          {% endfor %}
+          <tr class="rresht-total total-muaj"><td></td><td colspan="4">Totali i hyrave · {{ x.hyra.nr }}</td>
+            {% for m in d.monedhat %}<td class="djathtas">{% for k, v in x.hyra.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
+        </tbody>
+      </table>
+    </div>
+    <h6 style="display:flex; justify-content:space-between;">📤 Daljet — harxhimet nga Fondi (kliko për fletëpagesën)
+      {% if request.user.profili.është_admin %}<a href="{% url 'shto_harxhim' %}?burimi=FONDI" class="btn-dytësor btn-sm no-print">+ Regjistro dalje</a>{% endif %}</h6>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami tabela-regjistri">
+        <thead><tr><th>Nr.</th><th>Firma / personi fizik</th><th>Për çka</th><th>Nr.</th><th>Data</th>
+          {% for m in d.monedhat %}<th class="djathtas">{% if m == 'MKD' %}Denarë{% elif m == 'EUR' %}Euro{% elif m == 'CHF' %}Franga{% else %}Dollar{% endif %}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for r in x.daljet %}
+          <tr><td class="tekst-dytësor">{{ r.nr }}</td><td><a href="{{ r.pagese.get_absolute_url }}">{{ r.emri }}</a></td><td>{% if r.zekat %}🌙 {% endif %}{{ r.pershkrimi }}</td>
+            <td>{{ r.fatura }}</td><td>{{ r.data|date:"d.m.y" }}</td>
+            {% for m in d.monedhat %}<td class="djathtas">{% for k, v in r.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
+          {% empty %}<tr><td colspan="{{ d.monedhat|length|add:5 }}" class="tekst-dytësor" style="text-align:center; padding:14px;">Asnjë harxhim nga Fondi këtë muaj.</td></tr>
+          {% endfor %}
+          <tr class="rresht-total total-tremujor"><td></td><td colspan="4">Totali i daljeve · {{ x.dalje.nr }}</td>
+            {% for m in d.monedhat %}<td class="djathtas">{% for k, v in x.dalje.shumat.items %}{% if k == m %}{{ v|shuma:m }}{% endif %}{% endfor %}</td>{% endfor %}</tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</details>
+{% endfor %}
 {% endif %}
+<p class="ndihma" style="margin-top:10px;">"Gjithsej €" përfshin edhe frangat/dollarët e kthyer në €. Shumat negative = më shumë dalje se hyrje.</p>
 {% endblock %}

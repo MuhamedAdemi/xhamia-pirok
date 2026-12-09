@@ -44,8 +44,12 @@ def sipas_bllokut(objektet, pagesa=lambda o: o):
             pagesa(o).data_pageses))
         for i, o in enumerate(rreshtat):
             _vendos(o, 'bllok_i_ri', None)
+        from .raporti import Totali
+        totali = Totali()
+        for o in rreshtat:
+            totali.shto(pagesa(o))
         _vendos(rreshtat[0], 'bllok_i_ri', {
-            'blloku': blloku, 'lloji': lloji, 'sa': len(rreshtat),
+            'blloku': blloku, 'lloji': lloji, 'sa': len(rreshtat), 'totali': totali,
             'nga': pagesa(rreshtat[0]).nr_fatures, 'deri': pagesa(rreshtat[-1]).nr_fatures,
         })
         rezultati.extend(rreshtat)

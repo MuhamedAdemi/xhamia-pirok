@@ -125,8 +125,15 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   `statistika_vjetore` month-by-month table; Excel (+ "Statistika" sheet) and PDF.
 - Block ledger (`regjistri/blloku/`, `raporti.fletorja_e_bllokut`): one invoice block of ONE type (Antarësia or
   Varrezat — handed to the Muftiate block by block), sorted by invoice nr, totals den/€, missing numbers; PDF/Excel.
-- Fund ledger (`regjistri/fondi/`, `xhamia/fondi.py`): month by month — opening balance, income (PagesaFondi),
-  expenses (Harxhimi burimi=FONDI), balance, closing balance per currency + € total; year summary; PDF/Excel.
+- Fund ledger (`regjistri/fondi/`, `xhamia/fondi.py`): any period via `?periudha=m|t|g|v|sh&viti=&nr=&viti_nga=`
+  (month, quarter, half-year, year, several years; old `?muaji=` links still work) → `fondi.periudha()`: opening balance,
+  income (PagesaFondi) / expenses (Harxhimi burimi=FONDI), balance, closing per currency + €, zekat; month-by-month table
+  (year view with cumulative 3/6/9), income per invoice block, income/expenses by type ("për çka"), and per month the
+  detail with incomes block by block (separator rows, `renditja.sipas_bllokut`). `pdf_periudhe` / `excel_periudhe`.
+- **Muftiate yearly account** (`LlogariaMyftinise`, one per year: salaries + contributions of the hoxhas in den + scanned
+  document in MEDIA faturat/myftinia/, served by `dokumenti_myftinise`): admin enters it on the blocks page (Antarësia);
+  "Pasqyra e vitit me Myftininë" shows collected → delivered den → 5% returned → salaries/contributions; also in the
+  yearly blocks PDF.
 - **Expenses (daljet)**: `Harxhimi.nr_fatures` is the yearly voucher number "43/26" (`Harxhimi.nr_i_radhes(viti)`,
   restarts at 1/27; blloku no longer used), `marresi` (firm / person, required), `qyteti`, `llogaria`; A4 voucher
   "ARKA TË PAGUAJË" (`xhamia/fletepagesa.py`, amount in words via `xhamia/fjalet.py`), with signatures and stamp
