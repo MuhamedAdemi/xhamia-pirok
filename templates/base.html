@@ -91,7 +91,6 @@
       </div>
     </div>
 
-    {% if not request.user.profili.vetem_shikim %}
     <div class="nav-grupi" data-grupi="blloqet">
       <button type="button" class="nav-section-label">📦 Blloqet e Myftinisë</button>
       <div class="nav-lidhjet">
@@ -99,6 +98,8 @@
         <a href="{% url 'fletorja_bllokut' %}" class="{% if faqja_aktive == 'blloku' %}aktive{% endif %}"><span class="ikona">🧾</span> Fletorja e bllokut</a>
       </div>
     </div>
+
+    {% if not request.user.profili.vetem_shikim %}
 
     <div class="nav-grupi" data-grupi="fletoret">
       <button type="button" class="nav-section-label">📒 Fletoret &amp; raportet</button>

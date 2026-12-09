@@ -35,7 +35,7 @@ class PortaliShtepiMiddleware:
 
 # ─── Monitoruesit (imami, kryetari i këshillit, stafi pa kompetenca): VETËM SHIKIM ─────────────────────────
 # Shohin vetëm këto faqe (Puna e përditshme: Antarësia, Pagesat hyrëse/dalëse · Dashboard: Antarësia, Fondi,
-# Varrezat, Buxheti · Shtëpitë & pagesat) dhe nuk mund të ruajnë, ndryshojnë apo fshijnë asgjë (asnjë POST).
+# Varrezat, Buxheti · Shtëpitë & pagesat · Blloqet e Myftinisë) dhe nuk mund të ruajnë, ndryshojnë apo fshijnë asgjë (asnjë POST).
 FAQET_E_MONITORUESIT = {
     'home', 'logout',
     'puna_antaresia', 'borxhlinjte_word', 'puna_hyrese', 'puna_dalese',
@@ -45,6 +45,8 @@ FAQET_E_MONITORUESIT = {
     'lista_pagesa_fondi', 'detaje_pagesa_fondi', 'fatura_fondi_pdf',
     'lista_pagesa_varrezave', 'detaje_pagesa_varrezat', 'fatura_varrezat_pdf',
     'lista_harxhimeve', 'detaje_harxhimi', 'fletepagesa_pdf', 'dokumenti_harxhimit',
+    # Blloqet e Myftinisë (vetëm shikim): lista vjetore, pasqyra me Myftininë + dokumenti, blloku, fletorja e bllokut
+    'blloqet', 'blloku_detaje', 'fletorja_bllokut', 'dokumenti_myftinise',
 }
 
 

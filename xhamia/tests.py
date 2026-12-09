@@ -800,12 +800,13 @@ class MonitoruesEmailStafiTest(TestCase):
                     reverse('lista_pagesa_antaresia'), reverse('detaje_pagesa_antaresia', args=[self.p.pk])]:
             self.assertEqual(self.client.get(url).status_code, 200, url)
         # faqet jashtë listës (fletoret, blloqet, SMS, letrat, administrata) nuk hapen
+        self.assertEqual(self.client.get(reverse('blloqet')).status_code, 200)        # blloqet: vetëm shikim
         for url in [reverse('regjistri'), reverse('letrat_borxh'), reverse('borxhlinjte_sms'), reverse('historiku_sms'),
-                    reverse('blloqet'), reverse('lista_stafit'), reverse('puna_fletorja'), reverse('shto_pagese_antaresia')]:
+                    reverse('lista_stafit'), reverse('puna_fletorja'), reverse('shto_pagese_antaresia')]:
             r = self.client.get(url)
             self.assertRedirects(r, reverse('puna_antaresia'), fetch_redirect_response=False, msg_prefix=url)
         menyja = self.client.get(reverse('puna_antaresia'))
-        self.assertNotContains(menyja, 'Blloqet &amp; dorëzimi')
+        self.assertContains(menyja, 'Blloqet &amp; dorëzimi')
         self.assertNotContains(menyja, 'Letrat për borxh')
         self.assertContains(menyja, 'Pagesat dalëse')
         self.assertContains(menyja, 'Buxheti')
@@ -2060,7 +2061,10 @@ class BlloqetEMyftiniseBorxhlinjteTest(TestCase):
         m = User.objects.create_user('mon', password='x')
         ProfilStafi.objects.create(user=m, rol='MONITORUES')
         self.client.force_login(m)
-        self.assertEqual(self.client.get(reverse('blloqet')).status_code, 302)   # blloqet nuk janë për monitoruesin
+        r = self.client.get(reverse('blloqet'))
+        self.assertEqual(r.status_code, 200)                       # e sheh listën…
+        self.assertNotContains(r, 'Ruaj në rezervë')               # …por pa forma ndryshimi
+        self.assertNotContains(r, 'Shëno dokumentin vjetor')
         self.client.post(reverse('blloqet'), {'veprimi': 'fshi', 'pk': b.pk})
         self.assertTrue(BllokuFaturave.objects.filter(pk=b.pk).exists())
 
@@ -2292,12 +2296,63 @@ class FondiSipasPeriudhesDheLlogariaMyftiniseTest(TestCase):
                 self.assertContains(r, '750.000 den')
                 r = self.client.get(reverse('dokumenti_myftinise', args=[ll.pk]))
                 self.assertEqual(b''.join(r.streaming_content), b'%PDF-1.4 prove')
+                r.close()
                 self.assertEqual(self.client.get(reverse('blloqet') + '?viti=2026&eksporto=pdf').status_code, 200)
-                # monitoruesi nuk e hap dokumentin
+                # monitoruesi e sheh pasqyrën dhe dokumentin, por nuk ndryshon
                 m = User.objects.create_user('mon', password='x')
                 ProfilStafi.objects.create(user=m, rol='MONITORUES')
                 self.client.force_login(m)
-                self.assertEqual(self.client.get(reverse('dokumenti_myftinise', args=[ll.pk])).status_code, 302)
+                r = self.client.get(reverse('dokumenti_myftinise', args=[ll.pk]))
+                self.assertEqual(r.status_code, 200)
+                r.close()
+                r = self.client.get(reverse('blloqet') + '?lloji=antaresia&viti=2026')
+                self.assertContains(r, 'Rrogat e hoxhallarëve')
+                self.assertNotContains(r, 'Ruaj llogarinë')
+                self.client.post(reverse('blloqet'), {'veprimi': 'llogaria', 'viti': 2026, 'rrogat_den': '1'})
+                self.assertEqual(LlogariaMyftinise.objects.get(viti=2026).rrogat_den, Decimal('540000'))
                 ll.delete()
         finally:
             shutil.rmtree(media, ignore_errors=True)
+
+
+
+class BlloqetEBrendshmeDheVitetTest(TestCase):
+    """Fondi / varrezat: blloku dorëzohet, paratë mbeten në xhami (pa këmbim, pa 5%); antarësia: vitet dhe totali në den."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+
+    def test_blloku_i_fondit_dhe_i_antaresise(self):
+        from io import BytesIO
+        from pypdf import PdfReader
+        from .models import BllokuFaturave
+        PagesaFondi.objects.create(blloku='1110', nr_fatures='000001', lloji='Fond Xhamie', emri_donatorit='Agim',
+                                   mbiemri_donatorit='Gashi', shuma=Decimal('100'), monedha='EUR', shuma_monedhe=Decimal('100'),
+                                   data_pageses=date(2026, 11, 2), arktar=self.admin)
+        bf = BllokuFaturave.objects.get(lloji='fondi', blloku='1110')
+        r = self.client.get(reverse('blloku_detaje', args=[bf.pk]))
+        self.assertContains(r, 'paratë mbeten në arkën e xhamisë')
+        self.assertNotContains(r, 'Na u kthyen (5%)')
+        self.assertContains(r, 'Evidenca e brendshme (PDF)')
+        pdf = self.client.get(reverse('fletorja_bllokut') + '?lloji=fondi&blloku=1110&eksporto=pdf').content
+        teksti = PdfReader(BytesIO(pdf)).pages[0].extract_text()
+        self.assertIn('Evidencë e brendshme', teksti)
+        self.assertIn('Kryetari i Këshillit', teksti)
+        self.assertNotIn('për këmbim', teksti)
+        # antarësia: vitet e paguara dhe totali në den pas këmbimit
+        sh = Shtepia.objects.create(nr_shtepise='0001', emri_kryefamiljarit='A', mbiemri_kryefamiljarit='B')
+        PagesaAntaresia.objects.create(blloku='1395', nr_fatures='046501', shtepia=sh, shuma_paguar=Decimal('120'), monedha='EUR',
+                                       shuma_monedhe=Decimal('120'), viti=2025, viti_deri=2026, data_pageses=date(2026, 11, 3),
+                                       arktar=self.admin)
+        PagesaAntaresia.objects.create(blloku='1395', nr_fatures='046502', shtepia=sh, shuma_paguar=Decimal('65'), monedha='MKD',
+                                       shuma_monedhe=Decimal('4000'), shuma_mkd=Decimal('4000'), viti=2027, viti_deri=2027,
+                                       data_pageses=date(2026, 11, 4), arktar=self.admin)
+        ba = BllokuFaturave.objects.get(lloji='antaresia', blloku='1395')
+        ba.kembimi_den = Decimal('7380')
+        ba.save()
+        r = self.client.get(reverse('blloku_detaje', args=[ba.pk]))
+        self.assertEqual(r.context['vite'], 3)
+        self.assertEqual(r.context['gjithsej_den'], Decimal('11380'))
+        self.assertContains(r, 'Gjithsej në den (pas këmbimit)')

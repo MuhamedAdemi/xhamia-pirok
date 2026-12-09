@@ -579,13 +579,20 @@ def blloku_pdf(blloku, lloji='antaresia'):
     if mungojne:
         pjeset += [Spacer(1, 8), Paragraph('Numrat që mungojnë (anuluar / pa regjistruar): ' + ', '.join(mungojne),
                                            ParagraphStyle('m', fontName='Helvetica', fontSize=8.5))]
-    # Përmbledhja për dorëzim në Myftini (nga regjistri i blloqeve) + vendi për nënshkrime
+    # Antarësia: përmbledhja për dorëzim në Myftini (paratë shkojnë atje) + nënshkrimet Dorëzoi / Pranoi.
+    # Fondi dhe varrezat: blloku i dorëzohet Myftinisë, por paratë mbeten në xhami → evidencë e brendshme për Këshillin.
     b = BllokuFaturave.objects.filter(lloji=lloji, blloku=blloku).first()
     st = ParagraphStyle('p', fontName='Helvetica', fontSize=10, leading=16)
-    kembimi_bosh = ' → u bënë: ________________ den' if totali.shumat['EUR'] and not (b and b.kembimi_den) else ''
-    rreshtat_p = [f'<b>Për dorëzim:</b> {_shuma_pdf(totali.shumat["MKD"], "MKD") or "0 den"} në dorë · '
-                  f'{_shuma_pdf(totali.shumat["EUR"], "EUR") or "0 €"} për këmbim{kembimi_bosh}'
-                  + ''.join(f' · {_shuma_pdf(totali.shumat[m], m)}' for m in ('CHF', 'USD') if totali.shumat[m])]
+    shumat_tekst = ' · '.join(_shuma_pdf(totali.shumat[m], m) for m in MONEDHAT if totali.shumat[m]) or '0 den'
+    if lloji == 'antaresia':
+        kembimi_bosh = ' → u bënë: ________________ den' if totali.shumat['EUR'] and not (b and b.kembimi_den) else ''
+        rreshtat_p = [f'<b>Për dorëzim:</b> {_shuma_pdf(totali.shumat["MKD"], "MKD") or "0 den"} në dorë · '
+                      f'{_shuma_pdf(totali.shumat["EUR"], "EUR") or "0 €"} për këmbim{kembimi_bosh}'
+                      + ''.join(f' · {_shuma_pdf(totali.shumat[m], m)}' for m in ('CHF', 'USD') if totali.shumat[m])]
+    else:
+        rreshtat_p = [f'<b>Gjithsej në bllok:</b> {shumat_tekst} (≈ {_shuma_pdf(totali.eur, "EUR")})',
+                      '<i>Evidencë e brendshme për Këshillin e xhamisë — blloku i dorëzohet Myftinisë, paratë mbeten '
+                      'në arkën e xhamisë.</i>']
     if lloji != 'fondi':
         rreshtat_p.append(f'Vite të paguara gjithsej: <b>{vite}</b> (në {totali.nr} pagesa) · '
                           f'vlera gjithsej {_shuma_pdf(totali.eur, "EUR")}')
@@ -593,15 +600,19 @@ def blloku_pdf(blloku, lloji='antaresia'):
         if b.data_marrjes or b.nr_nga:
             rreshtat_p.append(f'Blloku u mor më {b.data_marrjes.strftime("%d.%m.%Y") if b.data_marrjes else "—"}'
                               + (f' · faturat {b.nr_nga}–{b.nr_deri}' if b.nr_nga else ''))
-        if b.kembimi_den:
+        if lloji == 'antaresia' and b.kembimi_den:
             kursi = f' (kursi {b.kembimi_den / totali.shumat["EUR"]:.2f} den/€)' if totali.shumat['EUR'] else ''
-            rreshtat_p.append(f'Eurot u këmbyen: {_shuma_pdf(b.kembimi_den, "MKD")}{kursi}')
-        if b.dorezuar_den:
+            rreshtat_p.append(f'Eurot u këmbyen: {_shuma_pdf(b.kembimi_den, "MKD")}{kursi} · '
+                              f'<b>gjithsej në den: {_shuma_pdf(totali.shumat["MKD"] + b.kembimi_den, "MKD")}</b>')
+        if lloji == 'antaresia' and b.dorezuar_den:
             rreshtat_p.append(f'<b>Gjithsej u dorëzuan: {_shuma_pdf(b.dorezuar_den, "MKD")}</b>'
                               + (f' · na u kthyen (5%): {_shuma_pdf(b.kthyer_den, "MKD")}' if b.kthyer_den else ''))
-        rreshtat_p.append(f'Data e dorëzimit: {b.data_dorezimit.strftime("%d.%m.%Y") if b.data_dorezimit else "____________"}')
+    rreshtat_p.append(('Data e dorëzimit' if lloji == 'antaresia' else 'Blloku iu dorëzua Myftinisë më') + ': '
+                      + (b.data_dorezimit.strftime('%d.%m.%Y') if b is not None and b.data_dorezimit else '____________'))
     pjeset += [Spacer(1, 8)] + [Paragraph(t, st) for t in rreshtat_p]
-    nenshkrimet = LongTable([['Dorëzoi (Xhamia Pirok)', '', 'Pranoi (Myftinia)'], ['', '', ''],
+    majtas, djathtas = (('Dorëzoi (Xhamia Pirok)', 'Pranoi (Myftinia)') if lloji == 'antaresia'
+                        else ('Arkëtari', 'Kryetari i Këshillit'))
+    nenshkrimet = LongTable([[majtas, '', djathtas], ['', '', ''],
                              ['______________________', '', '______________________']], colWidths=[7 * cm, 3.6 * cm, 7 * cm])
     nenshkrimet.setStyle(TableStyle([('FONT', (0, 0), (-1, -1), 'Helvetica', 9.5), ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
                                      ('TOPPADDING', (0, 1), (-1, 1), 12)]))

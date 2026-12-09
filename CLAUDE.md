@@ -57,7 +57,9 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   Helpers in views: `është_admin`, `mund_shikoje`, `mund_regjistrojë`.
   MONITORUES = "vetëm shikim" (imam, council chairman, every new staff member — default role): `MonitoruesMiddleware`
   in `xhamia/middleware.py` allows only `FAQET_E_MONITORUESIT` (Puna: Antarësia, hyrëse, dalëse · Dashboard: Antarësia,
-  Fondi, Varrezat, Buxheti · Shtëpitë & pagesat lists/details/invoices) and blocks every POST; sidebar hides the rest.
+  Fondi, Varrezat, Buxheti · Shtëpitë & pagesat lists/details/invoices · Blloqet e Myftinisë incl. the yearly Muftiate
+  overview + document) and blocks every POST; sidebar hides the rest. A deputy with full rights = another ADMIN account
+  (every payment is saved with its own `arktar`).
 - **House accounts** (username `sh####`, `ProfilShtepi`): `xhamia/middleware.py` restricts them to the
   house portal and their own invoice PDFs only — keep this whitelist tight (it was a real security bug).
 - **Membership status** of a house = registered payments (`PagesaAntaresia`, each covers `viti..viti_deri`)
@@ -175,6 +177,9 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   the current one is full; the payment message announces "Blloku X u mbush … Pagesa e radhës: blloku Y". Year of the list =
   `viti` if typed (old imported lists) else year of handing in (undelivered → current year). Block PDF ("Evidenca për
   Myftininë", `raporti.blloku_pdf`) ends with totals den / € for exchange, exchange/5% lines and signatures.
+  Only **Antarësia** money goes to the Muftiate: **Fondi and Varrezat blocks** are handed in empty, the money stays in the
+  mosque → their block page/PDF is an internal record for the council (no exchange/5%, signatures Arkëtari / Kryetari).
+  Block page shows years paid in the block and, once the € exchange is entered, the total in den.
 - Antarësia list (Puna e përditshme) has a **Borxh** column (years + €), a "Borxh 1+/2+/3+/5+ vite" filter and
   "📄 Word: borxhlinjtë" (`borxhlinjte_word`: full name "Emri Prindi Mbiemri", phone, paid up to, years, debt).
 - **Power BI** (`xhamia/powerbi.py`, page `powerbi/`, admin): CSV tables (shtepite, antaresia, antaresia_vitet, fondi,

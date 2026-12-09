@@ -14,13 +14,13 @@
     </div>
   </div>
   <div class="flex gap-3" style="white-space:nowrap;">
-    <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}&eksporto=pdf" class="btn-kryesor">🖨️ Evidenca për Myftininë (PDF)</a>
+    <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}&eksporto=pdf" class="btn-kryesor">🖨️ {% if i_brendshem %}Evidenca e brendshme (PDF){% else %}Evidenca për Myftininë (PDF){% endif %}</a>
     <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}&eksporto=excel" class="btn-dytësor">📊 Excel</a>
   </div>
 </div>
 
 <div class="bi-faqja">
-  <div class="bi-kpi-rreshti">
+  <div class="bi-kpi-rreshti" style="grid-template-columns:repeat(auto-fit, minmax(210px, 1fr));">
     <div class="bi-kpi"><div class="bi-kpi-etiketa">Pagesa</div>
       <div class="bi-kpi-vlera">{{ g.pagesa }}{% if g.gjithsej %} <small>/ {{ g.gjithsej }} fatura</small>{% endif %}</div>
       {% if g.gjithsej %}<div class="bi-shiriti" style="height:8px; background:#f0efec; border-radius:999px; overflow:hidden; margin-top:8px;">
@@ -28,10 +28,16 @@
       <div class="bi-kpi-nen">{% if g.prishura %}❌ {{ g.prishura }} të prishura · {% endif %}{% if g.i_radhes %}e radhës: nr {{ g.i_radhes }}{% elif g.statusi == 'mbushur' %}blloku është i mbushur{% endif %}</div></div>
     <div class="bi-kpi"><div class="bi-kpi-etiketa">Denarë (në dorë)</div><div class="bi-kpi-vlera">{{ g.den|shuma:"MKD"|default:"0 den" }}</div>
       <div class="bi-kpi-nen">pagesat në den</div></div>
-    <div class="bi-kpi"><div class="bi-kpi-etiketa">Euro (për këmbim)</div><div class="bi-kpi-vlera">{{ g.eur|shuma:"EUR"|default:"0 €" }}</div>
-      <div class="bi-kpi-nen">{% if g.chf %}+ {{ g.chf|shuma:"CHF" }} {% endif %}{% if g.usd %}+ {{ g.usd|shuma:"USD" }} {% endif %}— këmbehen te këmbimorja</div></div>
-    <div class="bi-kpi"><div class="bi-kpi-etiketa">Gjithsej (në €)</div><div class="bi-kpi-vlera">{{ g.totali|euro }}</div>
-      <div class="bi-kpi-nen">{% if g.e_para %}pagesat nga {{ g.e_para|date:"d.m.Y" }} deri {{ g.e_fundit|date:"d.m.Y" }}{% endif %}</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">{% if i_brendshem %}Euro (në arkë){% else %}Euro (për këmbim){% endif %}</div><div class="bi-kpi-vlera">{{ g.eur|shuma:"EUR"|default:"0 €" }}</div>
+      <div class="bi-kpi-nen">{% if g.chf %}+ {{ g.chf|shuma:"CHF" }} {% endif %}{% if g.usd %}+ {{ g.usd|shuma:"USD" }} {% endif %}{% if i_brendshem %}mbeten në arkën e xhamisë{% else %}— këmbehen te këmbimorja{% endif %}</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">{% if gjithsej_den %}Gjithsej në den (pas këmbimit){% else %}Gjithsej (në €){% endif %}</div>
+      <div class="bi-kpi-vlera">{% if gjithsej_den %}{{ gjithsej_den|shuma:"MKD" }}{% else %}{{ g.totali|euro }}{% endif %}</div>
+      <div class="bi-kpi-nen">{% if gjithsej_den %}{{ g.den|shuma:"MKD"|default:"0 den" }} në dorë + {{ b.kembimi_den|shuma:"MKD" }} nga eurot · ≈ {{ g.totali|euro }}
+        {% elif not i_brendshem and g.eur %}shënoni sa den u bënë eurot → del totali në den{% elif g.e_para %}pagesat nga {{ g.e_para|date:"d.m.Y" }} deri {{ g.e_fundit|date:"d.m.Y" }}{% endif %}</div></div>
+    {% if b.lloji != 'fondi' %}
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Vite të paguara</div><div class="bi-kpi-vlera">{{ vite }}</div>
+      <div class="bi-kpi-nen">{% if b.lloji == 'antaresia' %}vite antarësie{% else %}vite varrezash{% endif %} në {{ g.pagesa }} pagesa (2025–2026 = 2 vite)</div></div>
+    {% endif %}
   </div>
 
   {% if g.mungojne %}
@@ -41,6 +47,26 @@
 
   <div class="bi-rrjeta bi-r-2">
     <section class="bi-karta">
+      {% if i_brendshem %}
+      <header><div><h5>📤 Dorëzimi i bllokut në Myftini</h5>
+        <span class="bi-shenim">Blloku i {{ b.get_lloji_display|lower }} i dorëzohet Myftinisë, por <strong>paratë mbeten në arkën e xhamisë</strong> —
+          pa këmbim e pa 5%. Evidenca është e brendshme, për Këshillin e xhamisë.</span></div></header>
+      {% if b.data_dorezimit %}<p><strong>✅ Blloku u dorëzua më {{ b.data_dorezimit|date:"d.m.Y" }}.</strong></p>{% endif %}
+      {% if mund %}
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="veprimi" value="dorezo">
+        <div class="grid-2">
+          <div class="forma-grup"><label>📅 Data kur u dorëzua blloku</label>{% render_field form.data_dorezimit %}</div>
+          <div class="forma-grup"><label>Data kur u mor</label>{% render_field form.data_marrjes %}</div>
+          <div class="forma-grup"><label>Fatura e parë (nr)</label>{% render_field form.nr_nga inputmode="numeric" %}</div>
+          <div class="forma-grup"><label>Fatura e fundit (nr)</label>{% render_field form.nr_deri inputmode="numeric" %}</div>
+          <div class="forma-grup" style="grid-column:span 2;"><label>Shënime</label>{% render_field form.shenime %}</div>
+        </div>
+        {% for e in form.non_field_errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}
+        <button type="submit" class="btn-kryesor">💾 Ruaj</button>
+      </form>
+      {% endif %}
+      {% else %}
       <header><div><h5>📤 Dorëzimi në Myftini</h5>
         <span class="bi-shenim">1) Printoni evidencën · 2) këmbeni eurot · 3) dorëzoni bllokun me 3 kopjet dhe paratë · 4) shënoni këtu.</span></div></header>
       {% if b.data_dorezimit %}
@@ -69,12 +95,13 @@
         <p class="ndihma">Pas datës së dorëzimit, blloku hyn te lista e atij viti (deri më 31.12; më vonë → viti tjetër).</p>
         <button type="submit" class="btn-kryesor">💾 Ruaj</button>
       </form>
-      {% if not b.data_dorezimit %}
+      {% endif %}
+      {% endif %}
+      {% if mund and not b.data_dorezimit %}
       <form method="post" style="margin-top:10px;">{% csrf_token %}
         {% if b.mbyllur_me %}<input type="hidden" name="veprimi" value="hap"><button class="btn-dytësor btn-sm">↩️ Rihape bllokun (nuk është mbushur)</button>
         {% else %}<input type="hidden" name="veprimi" value="mbyll"><button class="btn-dytësor btn-sm" title="Kur s'është shënuar numri i fundit i bllokut">✅ Shëno bllokun si të mbushur</button>{% endif %}
       </form>
-      {% endif %}
       {% endif %}
     </section>
 

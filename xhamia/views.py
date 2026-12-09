@@ -669,8 +669,11 @@ def blloku_detaje(request, pk):
     g = blloqet.gjendja(b)
     pagesat, _, _ = raporti.fletorja_e_bllokut(b.blloku, b.lloji) if g['pagesa'] or g['prishura'] else ([], None, None)
     sugjerimi_den = g['den'] + (b.kembimi_den or 0)
+    # sa vite antarësie / varrezash u paguan në këtë bllok (2025–2026 = 2 vite)
+    vite = sum(r['pagese'].nr_viteve for r in pagesat if r.get('pagese') is not None and hasattr(r['pagese'], 'nr_viteve'))
     return render(request, 'dashboard/blloku_detaje.html', {
-        'b': b, 'g': g, 'pagesat': pagesat, 'form': form, 'mund': mund, 'statusi': blloqet.STATUSET[g['statusi']],
+        'b': b, 'g': g, 'pagesat': pagesat, 'vite': vite, 'i_brendshem': b.lloji != 'antaresia',
+        'gjithsej_den': (g['den'] + b.kembimi_den) if b.kembimi_den else None, 'form': form, 'mund': mund, 'statusi': blloqet.STATUSET[g['statusi']],
         'sugjerimi_den': sugjerimi_den, 'kursi': (b.kembimi_den / g['eur']) if b.kembimi_den and g['eur'] else None,
         'neto_den': (b.dorezuar_den - (b.kthyer_den or 0)) if b.dorezuar_den else None,
         'faqja_aktive': 'blloqet',
