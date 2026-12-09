@@ -2172,3 +2172,56 @@ class StafiIRiVetemShikimTest(TestCase):
         from .forms import StafForm
         self.assertEqual(StafForm().fields['rol'].initial or StafForm().initial.get('rol') or
                          ProfilStafi._meta.get_field('rol').default, 'MONITORUES')
+
+
+class RenditjaSipasBllokutDheEvidencaPersonaveTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+
+    def _pagese(self, sh, blloku, nr, dita):
+        return PagesaAntaresia.objects.create(blloku=blloku, nr_fatures=nr, shtepia=sh, shuma_paguar=Decimal('70'),
+                                              viti=2026, viti_deri=2026, data_pageses=date(2026, 11, dita), arktar=self.admin)
+
+    def test_renditja_sipas_bllokut(self):
+        sh = Shtepia.objects.create(nr_shtepise='0001', emri_kryefamiljarit='A', mbiemri_kryefamiljarit='B',
+                                    nr_telefoni_kryesor='070111222')
+        # blloku 1395 u përdor i pari, pastaj 1435; numrat jo me radhë sipas datës
+        self._pagese(sh, '1395', '046500', 20)
+        self._pagese(sh, '1395', '046467', 9)
+        self._pagese(sh, '1435', '046551', 29)
+        r = self.client.get(reverse('lista_pagesa_antaresia') + '?viti=2026')
+        self.assertEqual([p.nr_fatures for p in r.context['pagesat']], ['046467', '046500', '046551'])
+        self.assertContains(r, 'Blloku <strong>1395</strong>')
+        self.assertContains(r, 'Blloku <strong>1435</strong>')
+        r = self.client.get(reverse('puna_hyrese') + '?prej=2026-01-01&deri=2026-12-31')
+        self.assertEqual([x['p'].nr_fatures for x in r.context['rreshtat']], ['046467', '046500', '046551'])
+        self.assertContains(r, 'Blloku <strong>1395</strong> · Antarësia')
+        r = self.client.get(reverse('lista_pagesa_antaresia') + '?viti=2026&rendi=data')   # si më parë
+        self.assertEqual([p.nr_fatures for p in r.context['pagesat']], ['046551', '046500', '046467'])
+        self.assertNotContains(r, 'rresht-blloku')
+
+    def test_evidenca_e_personave(self):
+        Shtepia.objects.create(nr_shtepise='0001', emri_kryefamiljarit='Agim', mbiemri_kryefamiljarit='Gashi',
+                               emri_prindit='Ali', nr_telefoni_kryesor='070111222', email='a@example.com')
+        Shtepia.objects.create(nr_shtepise='0002', emri_kryefamiljarit='Besim', mbiemri_kryefamiljarit='Hoxha',
+                               nr_telefoni_kryesor='0041791234567')
+        Shtepia.objects.create(nr_shtepise='0003', emri_kryefamiljarit='Dritan', mbiemri_kryefamiljarit='Shala',
+                               nr_telefoni_kryesor='12')                    # i shkruar gabim
+        Shtepia.objects.create(nr_shtepise='0004', emri_kryefamiljarit='Ermal', mbiemri_kryefamiljarit='Krasniqi')
+        r = self.client.get(reverse('dashboard_personat'))
+        a = r.context['a']
+        self.assertEqual((a['n'], a['me_tel'], a['me_sms'], a['me_email'], a['pa_kontakt']), (4, 3, 2, 1, 1))
+        listat = {k: [sh.nr_shtepise for sh in v] for k, _, v in a['listat']}
+        self.assertEqual(listat['tel_pavlefshem'], ['0003'])
+        self.assertEqual(listat['pa_kontakt'], ['0004'])
+        self.assertEqual(listat['pa_prind'], ['0002', '0003', '0004'])
+        self.assertIn(('🇨🇭 Zvicër', 1), a['shtetet'])
+        r = self.client.get(reverse('dashboard_personat') + '?lista=pa_kontakt&eksporto=excel')
+        self.assertIn('evidenca_pa_kontakt', r['Content-Disposition'])
+        # monitoruesi nuk e hap
+        m = User.objects.create_user('mon', password='x')
+        ProfilStafi.objects.create(user=m, rol='MONITORUES')
+        self.client.force_login(m)
+        self.assertEqual(self.client.get(reverse('dashboard_personat')).status_code, 302)

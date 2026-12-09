@@ -118,6 +118,9 @@
         <a href="{% url 'dashboard_varrezat' %}" class="{% if faqja_aktive == 'dashboard_varrezat' %}aktive{% endif %}"><span class="ikona">⚰️</span> Varrezat</a>
         {% if request.user.profili.mund_shikoje %}
         <a href="{% url 'dashboard_buxheti' %}" class="{% if faqja_aktive == 'buxheti' %}aktive{% endif %}"><span class="ikona">💼</span> Buxheti</a>
+        {% if not request.user.profili.vetem_shikim %}
+        <a href="{% url 'dashboard_personat' %}" class="{% if faqja_aktive == 'dashboard_personat' %}aktive{% endif %}"><span class="ikona">👥</span> Evidenca e personave</a>
+        {% endif %}
         {% endif %}
         {% if request.user.profili.është_admin %}
         <a href="{% url 'powerbi' %}" class="{% if faqja_aktive == 'powerbi' %}aktive{% endif %}"><span class="ikona">🔗</span> Lidhja me Power BI</a>

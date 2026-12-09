@@ -34,7 +34,7 @@ from .forms import (
 )
 from .utils import dërgo_email_antaresia, dërgo_email_fondi, dërgo_email_varrezat, njofto_stafin
 from .kategorite import caktoje_nga_pagesa
-from . import sms
+from . import renditja, sms
 from .importi_pdf import importo
 from .importi_excel import importo_excel
 from . import raporti, backup, letrat, llogarite
@@ -1085,6 +1085,9 @@ def lista_pagesa_antaresia(request):
         pagesat = kerkimi_mod.filtro(
             pagesat, kerkimi, lambda p: (p.blloku, p.nr_fatures, p.paguesi) + kerkimi_mod.fushat_e_shtepise(p.shtepia),
         )
+    rendi = renditja.rendi_nga(request)
+    if rendi == 'bllok':
+        pagesat = renditja.sipas_bllokut(pagesat)
 
     if request.GET.get('eksporto') == 'excel':
         koka = ['Nr. Faturës', 'Shtëpia', 'Shuma (€)', 'Shuma (MKD)', 'Paguar në', 'Vitet', 'Data', 'Arktar']
@@ -1099,7 +1102,7 @@ def lista_pagesa_antaresia(request):
         return _pergjigje_excel(f'pagesat_antaresia_{timezone.now().date()}.xlsx', koka, rreshtat)
 
     return render(request, 'pagesat/antaresia/lista.html', {
-        'pagesat': pagesat, 'viti': viti, 'kerkimi': kerkimi,
+        'pagesat': pagesat, 'viti': viti, 'kerkimi': kerkimi, 'rendi': rendi,
         'vitit_lista': list(range(2000, timezone.now().year + 3)),
         'faqja_aktive': 'pagesat_antaresia',
     })
@@ -1278,6 +1281,9 @@ def lista_pagesa_fondi(request):
             lambda p: (p.blloku, p.nr_fatures, p.emri_donatorit, p.mbiemri_donatorit, p.arsyeja, p.nr_telefoni,
                        p.email_donatorit) + (kerkimi_mod.fushat_e_shtepise(p.shtepia) if p.shtepia else ()),
         )
+    rendi = renditja.rendi_nga(request)
+    if rendi == 'bllok':
+        pagesat = renditja.sipas_bllokut(pagesat)
 
     if request.GET.get('eksporto') == 'excel':
         koka = ['Nr. Faturës', 'Lloji', 'Emri', 'Mbiemri', 'Arsyeja', 'Shuma (€)', 'Data', 'Arktar']
@@ -1291,7 +1297,7 @@ def lista_pagesa_fondi(request):
         return _pergjigje_excel(f'pagesat_fondi_{timezone.now().date()}.xlsx', koka, rreshtat)
 
     return render(request, 'pagesat/fondi/lista.html', {
-        'pagesat': pagesat, 'viti': viti, 'kerkimi': kerkimi, 'lloji': lloji,
+        'pagesat': pagesat, 'viti': viti, 'kerkimi': kerkimi, 'lloji': lloji, 'rendi': rendi,
         'lloji_choices': [(e, e) for e in llojet_hyrese_te_fondit()],
         'vitit_lista': list(range(2020, timezone.now().year + 2)),
         'faqja_aktive': 'pagesat_fondi',
@@ -1374,6 +1380,9 @@ def lista_pagesa_varrezave(request):
         pagesat = kerkimi_mod.filtro(
             pagesat, kerkimi, lambda p: (p.blloku, p.nr_fatures, p.paguesi) + kerkimi_mod.fushat_e_shtepise(p.shtepia),
         )
+    rendi = renditja.rendi_nga(request)
+    if rendi == 'bllok':
+        pagesat = renditja.sipas_bllokut(pagesat)
 
     if request.GET.get('eksporto') == 'excel':
         koka = ['Nr. Faturës', 'Shtëpia', 'Shuma (€)', 'Shuma (MKD)', 'Paguar në', 'Vitet', 'Data', 'Arktar']
@@ -1388,7 +1397,7 @@ def lista_pagesa_varrezave(request):
         return _pergjigje_excel(f'pagesat_varrezave_{timezone.now().date()}.xlsx', koka, rreshtat)
 
     return render(request, 'pagesat/varrezat/lista.html', {
-        'pagesat': pagesat, 'viti': viti, 'kerkimi': kerkimi,
+        'pagesat': pagesat, 'viti': viti, 'kerkimi': kerkimi, 'rendi': rendi,
         'vitit_lista': list(range(2000, timezone.now().year + 3)),
         'faqja_aktive': 'pagesat_varrezat',
     })
@@ -2426,3 +2435,30 @@ def fshi_llogari_shtepi(request, pk):
         shtepi.llogaria.user.delete()
         messages.success(request, f'Llogaria "{username}" u fshi.')
     return redirect('detaje_shtepia', pk=pk)
+
+
+# ─── Dashboard: Evidenca e personave ─────────────────────────────────────────
+
+@login_required
+def dashboard_personat(request):
+    """Sa shtëpi kanë telefon / email / llogari…, cilat të dhëna mungojnë, dhe listat për t'i plotësuar (+ Excel)."""
+    if not mund_shikoje(request.user):
+        messages.error(request, 'Nuk keni leje.')
+        return redirect('dashboard')
+    from . import personat
+    aktive = request.GET.get('aktive', '1') != '0'
+    a = personat.analiza(aktive)
+    lista = request.GET.get('lista', '')
+    if request.GET.get('eksporto') == 'excel' and lista in personat.LISTAT:
+        shtepite = dict((k, v) for k, _, v in a['listat'])[lista]
+        koka = ['Nr.', 'Emri', 'Emri i prindit', 'Mbiemri', 'Telefoni', 'Telefoni sporadik', 'Email',
+                'Kontakt sporadik', 'Tel. sporadik', 'Email sporadik', 'Kategoria']
+        rreshtat = [[sh.nr_shtepise, sh.emri_kryefamiljarit, sh.emri_prindit, sh.mbiemri_kryefamiljarit,
+                     sh.nr_telefoni_kryesor, sh.nr_telefoni_sporadik, sh.email, sh.kontakt_sporadik_emri,
+                     sh.kontakt_sporadik_telefoni, sh.kontakt_sporadik_email,
+                     sh.kategoria.emri if sh.kategoria_id else ''] for sh in shtepite]
+        return _pergjigje_excel(f'evidenca_{lista}_{timezone.now().date()}.xlsx', koka, rreshtat)
+    return render(request, 'dashboard/personat.html', {
+        'a': a, 'aktive': aktive, 'lista_hapur': lista, 'eshte_admin': është_admin(request.user),
+        'faqja_aktive': 'dashboard_personat',
+    })

@@ -26,6 +26,10 @@
         <option value="{{ val }}" {% if lloji == val %}selected{% endif %}>{{ emri }}</option>
       {% endfor %}
     </select>
+    <select name="rendi" onchange="this.form.submit()" title="Si renditen pagesat">
+      <option value="bllok" {% if rendi != 'data' %}selected{% endif %}>📦 Sipas bllokut dhe nr. faturës</option>
+      <option value="data" {% if rendi == 'data' %}selected{% endif %}>📅 Sipas datës (më e reja e para)</option>
+    </select>
     <button type="submit" class="btn-kryesor btn-sm">Filtro</button>
     <button type="submit" name="eksporto" value="excel" class="btn-dytësor btn-sm">⬇️ Excel</button>
     <button type="button" class="btn-dytësor btn-sm" onclick="window.print()">🖨️ Printo</button>
@@ -48,6 +52,7 @@
       </thead>
       <tbody>
         {% for p in pagesat %}
+        {% if p.bllok_i_ri %}<tr class="rresht-blloku" data-bosh="1" data-ndares><td colspan="8">{% if p.bllok_i_ri.blloku %}📦 Blloku <strong>{{ p.bllok_i_ri.blloku }}</strong> <span>· nr {{ p.bllok_i_ri.nga }}–{{ p.bllok_i_ri.deri }} · {{ p.bllok_i_ri.sa }} pagesa</span>{% else %}Pa bllok <span>· {{ p.bllok_i_ri.sa }} pagesa</span>{% endif %}</td></tr>{% endif %}
         <tr>
           <td><a href="{% url 'detaje_pagesa_fondi' p.pk %}" style="font-family:monospace; font-weight:600;">{{ p.fatura_tekst }}</a></td>
           <td>

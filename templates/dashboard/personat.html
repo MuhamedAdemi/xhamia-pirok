@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulli %}Evidenca e personave — Xhamia Pirok{% endblock %}
+{% block stile %}<link rel="stylesheet" href="{% static 'css/bi.css' %}">
+<style>
+  .pe-lista summary { cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 11px 4px; font-size: 14px; list-style: none; }
+  .pe-lista summary::-webkit-details-marker { display: none; }
+  .pe-lista summary::before { content: '▸'; color: var(--bi-muted); }
+  .pe-lista[open] summary::before { content: '▾'; }
+  .pe-lista + .pe-lista { border-top: 1px solid var(--bi-grid); }
+  .pe-lista .pe-titulli { flex: 1; color: var(--bi-ink); }
+  .pe-numri { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 44px; text-align: right; }
+  .pe-numri.zero { color: #0ca30c; }
+  .pe-lista table { margin: 4px 0 14px; }
+  .pe-mbajtese { max-height: 420px; overflow: auto; }
+</style>
+{% endblock %}
+
+{% block kontent %}
+<div class="page-header">
+  <div>
+    <h2>👥 Evidenca e personave</h2>
+    <p>Sa të dhëna kemi për shtëpitë {% if aktive %}aktive{% else %}joaktive{% endif %}: telefon, email, llogari, kontakt sporadik — dhe kush duhet plotësuar.</p>
+  </div>
+  <div class="flex gap-3" style="white-space:nowrap;">
+    <a href="?aktive={% if aktive %}0{% else %}1{% endif %}" class="btn-dytësor">{% if aktive %}Shiko joaktivet ({{ a.joaktive }}){% else %}Shiko aktivet ({{ a.joaktive }}){% endif %}</a>
+  </div>
+</div>
+
+<div class="bi-faqja">
+  <div class="bi-kpi-rreshti">
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">🏠 Shtëpi {% if aktive %}aktive{% else %}joaktive{% endif %}</div>
+      <div class="bi-kpi-vlera">{{ a.n }}</div>
+      <div class="bi-kpi-nen">{{ a.persona }} persona sipas nr. të anëtarëve · {{ a.gratis }} gratis</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">📞 Me numër telefoni</div>
+      <div class="bi-kpi-vlera">{{ a.me_tel }} <small style="font-size:16px; color:var(--bi-muted);">{{ a.me_tel_p }}%</small></div>
+      <div class="bi-shiriti" style="height:8px; background:#f0efec; border-radius:999px; overflow:hidden; margin-top:8px;"><div style="height:100%; width:{{ a.me_tel_p }}%; background:#2a78d6;"></div></div>
+      <div class="bi-kpi-nen">{{ a.me_sms }} ({{ a.me_sms_p }}%) kanë numër të saktë për SMS</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">📧 Me email</div>
+      <div class="bi-kpi-vlera">{{ a.me_email }} <small style="font-size:16px; color:var(--bi-muted);">{{ a.me_email_p }}%</small></div>
+      <div class="bi-shiriti" style="height:8px; background:#f0efec; border-radius:999px; overflow:hidden; margin-top:8px;"><div style="height:100%; width:{{ a.me_email_p }}%; background:#eda100;"></div></div>
+      <div class="bi-kpi-nen">për njoftime dhe fatura me email</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">🚫 Pa asnjë kontakt</div>
+      <div class="bi-kpi-vlera" style="color:{% if a.pa_kontakt %}#b42318{% else %}#006300{% endif %};">{{ a.pa_kontakt }} <small style="font-size:16px; color:var(--bi-muted);">{{ a.pa_kontakt_p }}%</small></div>
+      <div class="bi-kpi-nen">as telefon, as email — arrihen vetëm me letër / në xhami</div></div>
+  </div>
+
+  <div class="bi-rrjeta bi-r-2">
+    <section class="bi-karta">
+      <header><div><h5>Si mund t'i arrijmë shtëpitë</h5><span class="bi-shenim">çdo shtëpi numërohet një herë</span></div></header>
+      <div class="bi-100">
+        {% for emri, sa, p, ngj in a.kombinimi %}{% if sa %}<div class="bi-100-s" style="flex:{{ sa }}; background:{{ ngj }}; color:{% if ngj == '#2a78d6' or ngj == '#e34948' %}#fff{% else %}#0b0b0b{% endif %};" title="{{ emri }}: {{ sa }}">{% if p >= 7 %}{{ p }}%{% endif %}</div>{% endif %}{% endfor %}
+      </div>
+      <div class="bi-legjenda">
+        {% for emri, sa, p, ngj in a.kombinimi %}<span class="bi-leg-i"><i style="background:{{ ngj }}"></i>{{ emri }} <strong>{{ sa }}</strong></span>{% endfor %}
+      </div>
+      <div class="bi-zekati" style="margin-top:16px;">
+        <div><small>Me llogari në portal</small><strong>{{ a.me_llogari }}</strong></div>
+        <div><small>Me kontakt sporadik</small><strong>{{ a.me_sporadik }}</strong></div>
+        <div><small>Telefona të përbashkët</small><strong>{{ a.tel_dyf_numra }}</strong></div>
+      </div>
+    </section>
+
+    <section class="bi-karta">
+      <header><div><h5>💸 Borxhlinjtë (2+ vite) — si t'i njoftojmë</h5><span class="bi-shenim">{{ a.borxhlinj }} shtëpi me borxh 2 e më shumë vite (pa gratis)</span></div></header>
+      {% for emri, sa, ngj in a.borxh_kontakt %}
+      <div class="bi-rr"><span class="bi-rr-e">{{ emri }}</span>
+        <span class="bi-rr-sh"><span class="bi-rr-b" style="display:block; width:{% if a.borxhlinj %}{% widthratio sa a.borxhlinj 100 %}{% else %}0{% endif %}%; background:{{ ngj }};"></span></span>
+        <span class="bi-rr-v">{{ sa }}</span></div>
+      {% endfor %}
+      <p class="bi-shenim" style="margin-top:10px;">SMS: <a href="{% url 'borxhlinjte_sms' %}">Kujtesa SMS</a> · letrat: <a href="{% url 'letrat_borxh' %}">Letrat për borxh</a></p>
+    </section>
+  </div>
+
+  <div class="bi-rrjeta bi-r-2">
+    <section class="bi-karta">
+      <header><div><h5>🌍 Ku janë numrat e telefonit</h5><span class="bi-shenim">sipas prefiksit të shtetit (diaspora)</span></div></header>
+      {% for emri, sa in a.shtetet %}
+      <div class="bi-rr"><span class="bi-rr-e">{{ emri }}</span>
+        <span class="bi-rr-sh"><span class="bi-rr-b" style="display:block; width:{% widthratio sa a.max_shteti 100 %}%; background:#2a78d6;"></span></span>
+        <span class="bi-rr-v">{{ sa }}</span></div>
+      {% empty %}<div class="bi-bosh">Asnjë numër i vlefshëm.</div>{% endfor %}
+    </section>
+    <section class="bi-karta">
+      <header><div><h5>🏷️ Shtëpitë sipas kategorisë</h5></div></header>
+      {% for emri, sa in a.kategorite %}
+      <div class="bi-rr"><span class="bi-rr-e">{{ emri }}</span>
+        <span class="bi-rr-sh"><span class="bi-rr-b" style="display:block; width:{% if a.n %}{% widthratio sa a.n 100 %}{% else %}0{% endif %}%; background:#6250d6;"></span></span>
+        <span class="bi-rr-v">{{ sa }}</span></div>
+      {% endfor %}
+    </section>
+  </div>
+
+  <section class="bi-karta">
+    <header><div><h5>✅ Çka duhet plotësuar</h5><span class="bi-shenim">kliko një rresht për ta hapur listën (sipas ABC) · ✏️ hap shtëpinë · ⬇️ Excel për ta plotësuar në letër</span></div></header>
+    {% for kodi, titulli, lista in a.listat %}
+    <details class="pe-lista" {% if kodi == lista_hapur %}open{% endif %}>
+      <summary><span class="pe-titulli">{{ titulli }}</span><span class="pe-numri{% if not lista %} zero{% endif %}">{% if lista %}{{ lista|length }}{% else %}✓ 0{% endif %}</span>
+        {% if lista %}<a class="btn-dytësor btn-sm" href="?aktive={% if aktive %}1{% else %}0{% endif %}&lista={{ kodi }}&eksporto=excel" onclick="event.stopPropagation();">⬇️ Excel</a>{% endif %}</summary>
+      {% if lista %}
+      <div class="pe-mbajtese">
+        <table class="tabela-xhami" style="font-size:13px;">
+          <thead><tr><th>Nr.</th><th>Emri i plotë</th><th>Telefoni</th><th>Email</th><th>Kontakt sporadik</th><th></th></tr></thead>
+          <tbody>
+            {% for sh in lista %}
+            <tr>
+              <td><span class="nr-shtepi">{{ sh.nr_shtepise }}</span></td>
+              <td><a href="{% url 'detaje_shtepia' sh.pk %}">{{ sh.emri_i_plote }}</a></td>
+              <td>{% if sh.telefonat %}{{ sh.telefonat }}{% else %}{{ sh.nr_telefoni_kryesor|default:"—" }}{% endif %}</td>
+              <td>{{ sh.email|default:"—" }}</td>
+              <td class="tekst-dytësor">{{ sh.kontakt_sporadik_emri }}{% if sh.kontakt_sporadik_telefoni %} · {{ sh.kontakt_sporadik_telefoni }}{% endif %}</td>
+              <td>{% if eshte_admin %}<a class="btn-ikon" href="{% url 'edito_shtepi' sh.pk %}" title="Plotëso të dhënat">✏️</a>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </details>
+    {% endfor %}
+  </section>
+</div>
+{% endblock %}

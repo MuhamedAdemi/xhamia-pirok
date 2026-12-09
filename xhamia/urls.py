@@ -45,6 +45,7 @@ urlpatterns = [
     path('dashboard/fondi/', views.dashboard_fondi, name='dashboard_fondi'),
     path('dashboard/varrezat/', views.dashboard_varrezat, name='dashboard_varrezat'),
     path('dashboard/buxheti/', views.dashboard_buxheti, name='dashboard_buxheti'),
+    path('dashboard/personat/', views.dashboard_personat, name='dashboard_personat'),
     path('regjistri/', views.regjistri, name='regjistri'),
     path('backup/', views.backup_faqja, name='backup'),
     path('regjistri/blloku/', views.fletorja_bllokut, name='fletorja_bllokut'),

@@ -51,6 +51,7 @@
       document.querySelectorAll('[data-numri="' + tabela.id + '"]').forEach(function (e) { e.textContent = n.toLocaleString('de-DE'); });
       var bosh = tabela.querySelector('[data-asnje]');
       if (bosh) bosh.hidden = n > 0;
+      tabela.querySelectorAll('[data-ndares]').forEach(function (r) { r.hidden = fjalet.length > 0; });
       if (pastro) pastro.hidden = !input.value;
     }
     input.addEventListener('input', function () {

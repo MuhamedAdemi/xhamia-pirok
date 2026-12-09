@@ -162,9 +162,14 @@ def puna_hyrese(request):
             rreshtat.append(_rresht(p, p.lloji, f'{p.emri_donatorit} {p.mbiemri_donatorit}',
                                     ' — '.join(x for x in (p.arsyeja, p.shenime) if x),
                                     reverse('fshi_pagese_fondi', args=[p.pk])))
-    rreshtat.sort(key=lambda r: (r['p'].data_pageses, r['p'].data_regjistrimit), reverse=True)
+    from .renditja import rendi_nga, sipas_bllokut
+    rendi = rendi_nga(request)
+    if rendi == 'bllok':
+        rreshtat = sipas_bllokut(rreshtat, pagesa=lambda r: r['p'])   # blloku pas blloku, sipas nr. të faturës
+    else:
+        rreshtat.sort(key=lambda r: (r['p'].data_pageses, r['p'].data_regjistrimit), reverse=True)
     return render(request, 'puna/hyrese.html', {
-        'rreshtat': rreshtat, 'totali': _totali(pagesat), 'prej': prej, 'deri': deri, 'per': per,
+        'rreshtat': rreshtat, 'rendi': rendi, 'totali': _totali(pagesat), 'prej': prej, 'deri': deri, 'per': per,
         'llojet': [(ANTARESIA, 'Antarësia'), (VARREZAT, 'Varrezat')] + [(e, e) for e in llojet_hyrese_te_fondit()],
         'mund_regjistroje': mund_regjistrojë(request.user), 'eshte_admin': është_admin(request.user),
         'faqja_aktive': 'puna_hyrese',

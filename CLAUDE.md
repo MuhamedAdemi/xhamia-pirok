@@ -46,6 +46,9 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
 - Windows dev machine: run commands with `venv/Scripts/python.exe manage.py …`; use
   `PYTHONIOENCODING=utf-8` when printing Albanian text. PDF font warnings in tests on Windows are harmless.
 - Tests: `venv/Scripts/python.exe manage.py test xhamia` (all must pass before commit; ~2–3 min).
+  Since Dec 2026 Windows Smart App Control blocks `python-bidi`'s compiled .pyd (ImportError "Application Control
+  policy"): run tests with a stub package on PYTHONPATH (a `bidi/__init__.py` with `get_display(s, *a, **k): return s`,
+  kept outside the repo). Do not weaken the OS policy; the Linux server is unaffected.
 - Management commands: `backup_automatik [--email]`, `rikthe_backup <zip> --po`, `fillo_nga_zero --po`,
   `llogarite_stafit`, `vendos_kategorite [--provo]`.
 
@@ -98,6 +101,13 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
 - Sidebar (`templates/base.html`) is grouped by task, each group collapsible (state in localStorage, the group of the
   active page always open): Puna e përditshme · Shtëpitë & pagesat · Blloqet e Myftinisë · Fletoret & raportet ·
   Dashboard (analiza, + Power BI) · Njoftimet & borxhi · Administrata. Keep the role checks when moving links.
+- Payment lists (Pagesat hyrëse, Pagesat antarësia/fondi/varrezat) are ordered **block by block** (blocks in the order
+  they were first used, invoice nr ascending inside; `xhamia/renditja.py` `sipas_bllokut`) with a separator row
+  "📦 Blloku X · nr a–b · N pagesa"; `?rendi=data` gives the old newest-first order. Display only.
+- **Evidenca e personave** dashboard (`dashboard/personat/`, `xhamia/personat.py`, not for MONITORUES): houses with
+  phone / valid SMS number (`sms.normalizo_numrin`) / email / none, portal accounts, sporadic contacts, phone country
+  prefixes, categories, how debtors (2+ years) can be reached, and fix-lists (ABC + Excel): no contact, no phone,
+  no email, invalid phone, shared phone/email, no parent name, no category.
 - Houses are shown in **Albanian ABC order** (emri, prindi, mbiemri; `fletorja.rendit_abc`) in the Antarësia list,
   Shtëpitë list and the house select of payment forms (label "Emri Prindi Mbiemri — #0589"), not by number.
 - `xhamia/views.py` — most pages (houses, payments, dashboards, letters, backup, SMS…).
