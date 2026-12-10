@@ -102,6 +102,8 @@ EMAIL_BACKEND = 'xhamia.email_backend.GmailBackend'
 EMAIL_HOST = 'smtp.gmail.com'
 EMAIL_PORT = 587
 EMAIL_USE_TLS = True
+# Pa kufi kohe, një Gmail i ngadaltë e mban faqen pezull pa fund; pas 10 s pagesa ruhet dhe del paralajmërimi.
+EMAIL_TIMEOUT = 10
 EMAIL_HOST_USER = 'xhamijapirok@gmail.com'
 EMAIL_HOST_PASSWORD = os.environ.get('GMAIL_APP_PASSWORD', '')
 DEFAULT_FROM_EMAIL = 'Xhamia Pirok <xhamijapirok@gmail.com>'

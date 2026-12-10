@@ -119,6 +119,10 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   "U regjistrua … Hap pagesën" banner. Forms opened with `next` load only that house in the select
   (`_vetem_shtepia_e_zgjedhur`); GZipMiddleware shrinks the 1 MB list to ~50 KB. Kategoria column) and "Paguar deri"
   column, Pagesat hyrëse/dalëse, Llojet e pagesave (`LlojiPageses`), Fletorja, Evidenca.
+  Speed: the 1150 table rows are built in Python (`views_puna._rreshtat_e_listes`, same HTML as the old template loop,
+  ~3.5× faster) and the house `<select>` of payment forms renders its options directly (`ZgjedhjaShtepise.render`);
+  keep them in sync with the template/JS when changing columns. PythonAnywhere free = 1 web worker, so "send after the
+  response" does not help; staff emails stay synchronous with `EMAIL_TIMEOUT = 10`.
 - House ledger downloads (Word print / PDF / Excel, `fletorja.plotëso_qelizat`): Albanian alphabet order
   (`celesi_shqip`), columns Nr · Emri · Prindi · Mbiemri · Kat. · Borxh (unpaid years before the first column, '/' none)
   · years (payment category, else house category, else '+'; blank unpaid). The old Paguar/Borxh PDF is kept as

@@ -89,7 +89,30 @@ class ShtepiaForm(forms.ModelForm):
 
 
 class ZgjedhjaShtepise(forms.Select):
-    """<select> i shtëpive ku çdo opsion mban kontaktet (për t'i plotësuar vetë te forma)."""
+    """<select> i shtëpive ku çdo opsion mban kontaktet (për t'i plotësuar vetë te forma).
+    Ndërtohet direkt në Python (1150 opsione me shabllonin e Django-s zgjasin ~200 ms në çdo hapje të formës)."""
+
+    def render(self, name, value, attrs=None, renderer=None):
+        from django.forms.utils import flatatt
+        from django.utils.html import escape as e
+        from django.utils.safestring import mark_safe
+        te_zgjedhura = {str(v) for v in (value if isinstance(value, (list, tuple)) else [value]) if v not in (None, '')}
+        opsionet = []
+        for vlera, etiketa in self.choices:
+            sh = getattr(vlera, 'instance', None)
+            v = str(getattr(vlera, 'value', vlera) if vlera != '' else '')
+            shtese = ''
+            if sh is not None:
+                shtese = ''.join(f' {k}="{e(x or "")}"' for k, x in (
+                    ('data-emri', sh.emri_kryefamiljarit), ('data-mbiemri', sh.mbiemri_kryefamiljarit),
+                    ('data-tel', sh.nr_telefoni_kryesor), ('data-email', sh.email),
+                    ('data-sp-emri', sh.kontakt_sporadik_emri), ('data-sp-tel', sh.kontakt_sporadik_telefoni),
+                    ('data-sp-email', sh.kontakt_sporadik_email)))
+            zgjedhur = ' selected' if v in te_zgjedhura else ''
+            opsionet.append(f'<option value="{e(v)}"{zgjedhur}{shtese}>{e(etiketa)}</option>')   # si Django: selected pas value
+        atributet = self.build_attrs(self.attrs, attrs)
+        atributet['name'] = name
+        return mark_safe(f'<select{flatatt(atributet)}>' + ''.join(opsionet) + '</select>')
 
     def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
         opsioni = super().create_option(name, value, label, selected, index, subindex, attrs)

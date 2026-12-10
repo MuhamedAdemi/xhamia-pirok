@@ -76,8 +76,10 @@ def puna_antaresia(request):
         sh.kat = emrat.get(sh.kategoria_id)
         sh.borxh_vite = len(gjendja[sh.id]['papaguara'])
         sh.borxhi = gjendja[sh.id]['borxhi']
+    eshte_adm = është_admin(request.user)
     return render(request, 'puna/antaresia.html', {
-        'shtepite': shtepite, 'viti': viti, 'aktive': aktive, 'kerkimi': request.GET.get('q', ''),
+        'shtepite': shtepite, 'rreshtat_html': _rreshtat_e_listes(shtepite, eshte_adm),
+        'viti': viti, 'aktive': aktive, 'kerkimi': request.GET.get('q', ''),
         'kategorite': kategorite, 'pa_kategori': sum(1 for sh in shtepite if not sh.kat),
         'pagesa_e_fundit': request.session.pop('pagesa_e_fundit', None),
         'vitet': list(range(sot.year + 1, 2009, -1)),
@@ -114,6 +116,53 @@ def ndrysho_kategorine(request):
     shtepia.kategoria = get_object_or_404(Kategoria, pk=kategoria_id) if kategoria_id else None
     shtepia.save(update_fields=['kategoria'])
     return JsonResponse({'ok': True, 'kategoria': shtepia.kategoria_id or ''})
+
+
+def _rreshtat_e_listes(shtepite, eshte_adm):
+    """Rreshtat e tabelës së Antarësisë (1150+) ndërtohen këtu e jo me {% for %} në shabllon: i njëjti HTML,
+    por ~5–10× më shpejt — kjo është faqja kryesore e punës dhe hapet pas çdo pagese."""
+    from decimal import ROUND_HALF_UP
+    from django.utils.html import escape as e
+    from django.utils.safestring import mark_safe
+    pjeset = []
+    for sh in shtepite:
+        pk = sh.pk
+        kat = sh.kat
+        if kat:
+            kat_tekst = e(kat['nr'] if kat.get('nr') not in ('', None) else kat['emri'])
+        if eshte_adm:
+            kategoria = (f'<button type="button" class="kat-zgjidh{"" if kat else " bosh"}" data-kat-shtepia="{pk}" '
+                         f'data-kat="{sh.kategoria_id or ""}" title="{(e(kat["emri"]) + " — ") if kat else ""}kliko për ta ndryshuar">'
+                         f'{f"<b>{kat_tekst}</b>" if kat else "+"}</button>')
+        else:
+            kategoria = f'<b title="{e(kat["emri"])}">{kat_tekst}</b>' if kat else ''
+        if sh.borxh_vite:
+            fjala = 'vit' if sh.borxh_vite == 1 else 'vite'
+            borxhi = int(Decimal(sh.borxhi or 0).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
+            borxh = (f'<span class="borxh-vite{" shume" if sh.borxh_vite >= 2 else ""}">{sh.borxh_vite} {fjala}</span> '
+                     f'<small>{borxhi} €</small>')
+        else:
+            borxh = '<span class="tekst-dytësor">—</span>'
+        if eshte_adm:
+            edito = (f'<a class="btn-ikon" data-me-kthim data-pk="{pk}" href="/shtepite/{pk}/edito/" '
+                     f'title="Ndrysho të dhënat e shtëpisë">✏️</a>')
+            fshi = f'<td class="ikon"><a class="btn-ikon" href="/shtepite/{pk}/fshi/" title="Çaktivizo">🗑️</a></td>'
+        else:
+            edito, fshi = f'<a class="btn-ikon" href="/shtepite/{pk}/" title="Hap">✏️</a>', ''
+        pjeset.append(
+            f'<tr data-statusi="{"paguar" if sh.ka_paguar else "papaguar"}"{"" if sh.ka_paguar else " class=\"pa-paguar\""} '
+            f'data-kategoria="{sh.kategoria_id or "asnje"}" data-borxh="{sh.borxh_vite}">'
+            f'<td data-th>{e(sh.nr_shtepise)}</td>'
+            f'<td class="ikon"><button type="button" class="btn-ikon btn-plus" data-hap="{pk}" '
+            f'title="Veprimet: edito, antarësia, fondi, varrezat">+</button></td>'
+            f'<td><a href="/shtepite/{pk}/" data-me-kthim data-th>{e(sh.emri_kryefamiljarit)}</a></td>'
+            f'<td data-th>{e(sh.emri_prindit)}</td><td data-th>{e(sh.mbiemri_kryefamiljarit)}</td>'
+            f'<td data-th>{e(sh.nr_telefoni_kryesor)}</td>'
+            f'<td class="puna-kategoria" data-pa-kerkim>{kategoria}</td>'
+            f'<td class="puna-gjendja{" me-borxh" if sh.gjendja[1] else ""}">{e(sh.gjendja[0])}</td>'
+            f'<td class="puna-borxh" data-pa-kerkim>{borxh}</td>'
+            f'<td class="ikon">{edito}</td>{fshi}</tr>')
+    return mark_safe('\n'.join(pjeset))
 
 
 def _gjendja_tekst(g, gratis, viti_aktual):

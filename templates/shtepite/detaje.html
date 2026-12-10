@@ -264,7 +264,7 @@
   <div class="card-header">
     <h5>⚰️ Gjendja e Varrezave sipas Vitit</h5>
     <div style="display:flex; align-items:center; gap:12px;">
-      <span style="font-size:13px; color:var(--tekst-dytësor);">nga {{ shtepi.viti_fillimit_varrezave }} deri {{ viti_aktual }}</span>
+      <span style="font-size:13px; color:var(--tekst-dytësor);">{% if shtepi.viti_fillimit_varrezave > viti_aktual %}Detyrimi për varrezat fillon nga viti {{ shtepi.viti_fillimit_varrezave }}{% elif shtepi.viti_fillimit_varrezave == viti_aktual %}viti {{ viti_aktual }} (viti i parë me detyrim){% else %}nga {{ shtepi.viti_fillimit_varrezave }} deri {{ viti_aktual }}{% endif %}</span>
       {% if borxhi_total_varrezat > 0 or nr_papaguara_varrezat %}
       <span style="font-size:13px; background:rgba(255,59,48,0.1); color:var(--gabim); padding:4px 10px; border-radius:20px; font-weight:600;">{% if borxhi_total_varrezat > 0 %}Borxh total: {{ borxhi_total_varrezat|euro }} — {% endif %}{{ nr_papaguara_varrezat }} vit{{ nr_papaguara_varrezat|pluralize:'e' }} pa paguar</span>
       {% else %}
@@ -291,7 +291,7 @@
       {% endfor %}
     </div>
     {% else %}
-    <p style="color:var(--tekst-dytësor); text-align:center; padding:20px 0;">Nuk ka vite për t'u shfaqur.</p>
+    <p style="color:var(--tekst-dytësor); text-align:center; padding:20px 0;">{% if shtepi.viti_fillimit_varrezave > viti_aktual %}Ende pa detyrim — pagesa e varrezave është e detyrueshme nga viti {{ shtepi.viti_fillimit_varrezave }}. Nëse dikush paguan më herët, pagesa regjistrohet normalisht.{% else %}Nuk ka vite për t'u shfaqur.{% endif %}</p>
     {% endif %}
 
     {% if request.user.profili.është_admin %}

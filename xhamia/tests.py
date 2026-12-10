@@ -2356,3 +2356,27 @@ class BlloqetEBrendshmeDheVitetTest(TestCase):
         self.assertEqual(r.context['vite'], 3)
         self.assertEqual(r.context['gjithsej_den'], Decimal('11380'))
         self.assertContains(r, 'Gjithsej në den (pas këmbimit)')
+
+
+class VarrezatTekstiDheListaShpejteTest(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+
+    def test_varrezat_pa_nga_2027_deri_2026(self):
+        viti = timezone.now().year
+        sh = Shtepia.objects.create(nr_shtepise='0001', emri_kryefamiljarit='A', mbiemri_kryefamiljarit='B',
+                                    viti_fillimit_varrezave=viti + 1)
+        r = self.client.get(reverse('detaje_shtepia', args=[sh.pk]))
+        self.assertContains(r, f'Detyrimi për varrezat fillon nga viti {viti + 1}')
+        self.assertNotContains(r, f'nga {viti + 1} deri {viti}')
+
+    def test_lista_e_antaresise(self):
+        Shtepia.objects.create(nr_shtepise='0007', emri_kryefamiljarit='Agim', emri_prindit='Ali & <b>',
+                               mbiemri_kryefamiljarit='Gashi', viti_fillimit_antaresise=timezone.now().year - 1)
+        r = self.client.get(reverse('puna_antaresia'))
+        self.assertContains(r, 'data-hap=')
+        self.assertContains(r, 'Ali &amp; &lt;b&gt;')        # emrat escapohen
+        self.assertContains(r, '<span class="borxh-vite shume">2 vite</span>')
+        self.assertContains(r, 'href="/shtepite/')

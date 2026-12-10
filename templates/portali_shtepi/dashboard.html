@@ -74,7 +74,7 @@
 <!-- Varrezat -->
 <div class="card" style="margin-bottom:24px;">
   <div class="card-header">
-    <h5>🪦 Varrezat — vit pas viti (nga {{ shtepi.viti_fillimit_varrezave }} deri {{ viti_aktual }})</h5>
+    <h5>🪦 Varrezat — {% if shtepi.viti_fillimit_varrezave > viti_aktual %}detyrimi fillon nga viti {{ shtepi.viti_fillimit_varrezave }}{% elif shtepi.viti_fillimit_varrezave == viti_aktual %}viti {{ viti_aktual }}{% else %}vit pas viti (nga {{ shtepi.viti_fillimit_varrezave }} deri {{ viti_aktual }}){% endif %}</h5>
   </div>
   <div class="card-body">{% include 'portali_shtepi/_vitet.html' with tabela=pagesat_per_vit_varrezat %}</div>
   <div style="overflow-x:auto;">
