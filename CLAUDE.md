@@ -39,7 +39,9 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
 (e.g. xhtml2pdf took 68 s for 1150 rows; large PDFs are built with reportlab directly).
 
 ## Stack and commands
-- Django 5.2, SQLite, Python 3.10 on the server. `requirements.txt` is **UTF-16 encoded** — edit it
+- Django 5.2, SQLite, Python 3.10 on the server (local is 3.13!): no 3.12+ f-string syntax — no `\` and no
+  same-type quotes inside `{…}` of an f-string; no 3.11+ APIs (`datetime.UTC`, `tomllib`, `StrEnum`). A SyntaxError
+  only shows on the server as "Something went wrong" (error log on the Web tab). `requirements.txt` is **UTF-16 encoded** — edit it
   with an encoding-aware script, not with plain `echo >>`.
 - PDF: xhtml2pdf (invoices, letters) and reportlab (big tables); Excel: openpyxl; Word: python-docx;
   PDF reading: pypdf.

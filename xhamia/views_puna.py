@@ -149,8 +149,10 @@ def _rreshtat_e_listes(shtepite, eshte_adm):
             fshi = f'<td class="ikon"><a class="btn-ikon" href="/shtepite/{pk}/fshi/" title="Çaktivizo">🗑️</a></td>'
         else:
             edito, fshi = f'<a class="btn-ikon" href="/shtepite/{pk}/" title="Hap">✏️</a>', ''
+        # Kujdes: serveri ka Python 3.10 — pa '\' brenda {} të f-string.
+        klasa = '' if sh.ka_paguar else ' class="pa-paguar"'
         pjeset.append(
-            f'<tr data-statusi="{"paguar" if sh.ka_paguar else "papaguar"}"{"" if sh.ka_paguar else " class=\"pa-paguar\""} '
+            f'<tr data-statusi="{"paguar" if sh.ka_paguar else "papaguar"}"{klasa} '
             f'data-kategoria="{sh.kategoria_id or "asnje"}" data-borxh="{sh.borxh_vite}">'
             f'<td data-th>{e(sh.nr_shtepise)}</td>'
             f'<td class="ikon"><button type="button" class="btn-ikon btn-plus" data-hap="{pk}" '
