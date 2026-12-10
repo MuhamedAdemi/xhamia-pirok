@@ -46,7 +46,7 @@ FAQET_E_MONITORUESIT = {
     'lista_pagesa_varrezave', 'detaje_pagesa_varrezat', 'fatura_varrezat_pdf',
     'lista_harxhimeve', 'detaje_harxhimi', 'fletepagesa_pdf', 'dokumenti_harxhimit',
     # Blloqet e Myftinisë (vetëm shikim): lista vjetore, pasqyra me Myftininë + dokumenti, blloku, fletorja e bllokut
-    'blloqet', 'blloku_detaje', 'fletorja_bllokut', 'dokumenti_myftinise',
+    'blloqet', 'blloqet_lista', 'blloqet_arkivi', 'blloqet_statistika', 'blloku_detaje', 'fletorja_bllokut', 'dokumenti_myftinise',
 }
 
 

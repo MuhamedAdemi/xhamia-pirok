@@ -616,13 +616,18 @@ class BllokuFaturaveForm(forms.ModelForm):
 
 
 class BllokMarrjaForm(forms.ModelForm):
-    """Bllok i ri i marrë nga Myftinia: për çka (antarësi / varreza / fond), numri, faturat nga–deri, data."""
+    """Bllok i ri i marrë nga Myftinia: për çka (antarësi / fond — vendoset vetë / fond xhamie / fond varrezash),
+    numri, dedikimi, faturat nga–deri, data."""
 
     class Meta:
         model = BllokuFaturave
-        fields = ['lloji', 'blloku', 'nr_nga', 'nr_deri', 'data_marrjes', 'shenime']
-        widgets = {'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
+        fields = ['lloji', 'blloku', 'qellimi', 'nr_nga', 'nr_deri', 'data_marrjes', 'shenime']
+        widgets = {'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+                   'lloji': forms.RadioSelect}
         labels = {'lloji': 'Për çka është', 'blloku': 'Nr. i bllokut'}
+
+    def clean_blloku(self):
+        return (self.cleaned_data.get('blloku') or '').strip()
 
     def clean(self):
         cd = super().clean()
@@ -631,9 +636,12 @@ class BllokMarrjaForm(forms.ModelForm):
             raise forms.ValidationError('Numrat e faturave shkruhen vetëm me shifra (p.sh. 046436).')
         if nga and deri and int(deri) < int(nga):
             self.add_error('nr_deri', 'Fatura e fundit duhet të jetë pas së parës.')
-        blloku = cd.get('blloku')
-        if blloku and not self.instance.pk and BllokuFaturave.objects.filter(lloji=cd.get('lloji'), blloku=blloku).exists():
-            self.add_error('blloku', 'Ky bllok është regjistruar tashmë — hapeni nga lista.')
+        blloku, lloji = cd.get('blloku'), cd.get('lloji')
+        # blloqet e fondit (fond / fondi / varrezat) kanë të njëjtën seri numrash
+        llojet = ['fond', 'fondi', 'varrezat'] if lloji in ('fond', 'fondi', 'varrezat') else [lloji]
+        ekzistues = BllokuFaturave.objects.filter(lloji__in=llojet, blloku=blloku).first() if blloku else None
+        if ekzistues is not None and ekzistues.pk != self.instance.pk:
+            self.add_error('blloku', f'Blloku {blloku} është regjistruar tashmë ({ekzistues.get_lloji_display()}).')
         return cd
 
 
@@ -642,7 +650,8 @@ class BllokDorezimiForm(forms.ModelForm):
 
     class Meta:
         model = BllokuFaturave
-        fields = ['data_dorezimit', 'kembimi_den', 'dorezuar_den', 'kthyer_den', 'nr_nga', 'nr_deri', 'data_marrjes', 'shenime']
+        fields = ['data_dorezimit', 'kembimi_den', 'dorezuar_den', 'kthyer_den', 'nr_nga', 'nr_deri', 'data_marrjes', 'qellimi',
+                  'shenime']
         widgets = {'data_dorezimit': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
                    'data_marrjes': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
 

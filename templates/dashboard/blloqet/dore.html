@@ -1,0 +1,55 @@
+{% extends 'dashboard/blloqet/baza.html' %}
+{% load shumat %}
+{% block titulli_faqes %}Blloqet në dorë{% endblock %}
+{% block nentitulli %}Blloqet që i keni marrë nga Myftinia dhe s'i keni dorëzuar ende — çka është në rezervë, çka po përdoret, çka duhet dorëzuar.{% endblock %}
+
+{% block faqja %}
+<div class="bl-hero">
+  <div>
+    <div class="bl-hero-nr">{{ sa_ne_dore }}<small>blloqe në dorë</small></div>
+    <div class="bl-hero-permbledhje">
+      {% for kodi, titulli, ngjyra, _ in grupet_e_regjistrit %}<span><span style="color:{{ ngjyra }};">●</span> {{ titulli }}: <strong>{{ regjistri|get_item:kodi|length }}</strong></span>{% endfor %}
+    </div>
+  </div>
+  {% if mund %}<a href="{{ url_faqes.i_ri }}" class="bl-btn-madh">➕ Shëno bllok të marrë</a>{% endif %}
+</div>
+
+<div class="bl-kolonat">
+  {% for kodi, titulli, ngjyra, ndihma in grupet_e_regjistrit %}
+  {% with lista_r=regjistri|get_item:kodi %}
+  <section class="bl-kolona" style="border-top:4px solid {{ ngjyra }};" aria-label="{{ titulli }}">
+    <header><h5>{{ titulli }}</h5><span class="bl-numri" style="background:{{ ngjyra }};">{{ lista_r|length }}</span></header>
+    <p class="ndihma">{{ ndihma }}</p>
+    {% for x in lista_r %}
+      {% include 'dashboard/blloqet/_karta.html' with b=x.b g=x.g %}
+    {% empty %}
+      <div class="bl-bosh">{% if kodi == 'rezerve' %}Asnjë bllok në rezervë.{% if mund %}<br><a href="{{ url_faqes.i_ri }}">➕ Shëno bllokun që e morët</a>{% endif %}{% elif kodi == 'mbushur' %}Asnjë bllok për dorëzim. 👍{% else %}Asnjë bllok në përdorim.{% endif %}</div>
+    {% endfor %}
+  </section>
+  {% endwith %}
+  {% endfor %}
+</div>
+
+<div class="bl-dy">
+  <section class="bi-karta">
+    <header><div><h5>📤 Dorëzuar së fundmi</h5><span class="bi-shenim">hyjnë vetë te lista vjetore e vitit kur u dorëzuan</span></div>
+      <a href="{{ url_faqes.lista }}" class="btn-dytësor btn-sm">📄 Lista vjetore</a></header>
+    <ul class="bl-lista-e-thjeshte">
+      {% for b in dorezuar_se_fundmi %}
+      <li><a href="{% url 'blloku_detaje' b.pk %}"><strong>{{ b.blloku }}</strong> <span class="bl-lloji {{ b.lloji }}">{{ emrat_e_llojeve|get_item:b.lloji }}</span></a>
+        <span class="tekst-dytësor">{{ b.data_dorezimit|date:"d.m.Y" }}</span></li>
+      {% empty %}<li class="tekst-dytësor">Asnjë bllok i dorëzuar ende.</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="bi-karta">
+    <header><div><h5>💡 Si funksionon</h5></div></header>
+    <ol style="margin:0 0 0 18px; font-size:14px; line-height:1.7; color:var(--tekst-dytësor);">
+      <li>Kur merrni blloqe në Myftini, i shënoni nga telefoni te <strong>➕ Bllok i ri</strong>, me lloj dhe dedikim.</li>
+      <li>Te pagesat, aplikacioni sugjeron vetë bllokun dhe numrin e radhës.</li>
+      <li>Blloqet e shënuara si <strong>Fond</strong> bëhen vetë <em>Fond i xhamisë</em> ose <em>Fond i varrezave</em> me pagesën e parë.</li>
+      <li>Kur blloku mbushet, kalon te <strong>Të mbushura</strong>. Printoni evidencën dhe shënoni dorëzimin.</li>
+      <li>Blloku i dorëzuar hyn vetë te <strong>Lista vjetore</strong>, kurse pagesat e tij i gjeni te <strong>Arkivi</strong>.</li>
+    </ol>
+  </section>
+</div>
+{% endblock %}

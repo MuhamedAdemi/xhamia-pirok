@@ -494,33 +494,50 @@ def _faturat_e_prishura(request, lloji):
     return kthimi(lloji, blloku)
 
 
+# Faqet e blloqeve: (emri i url-së, pamja, titulli i skedës, vetëm për ata që regjistrojnë)
+FAQET_E_BLLOQEVE = [
+    ('blloqet', 'dore', '📦 Në dorë', False),
+    ('blloqet_i_ri', 'i_ri', '➕ Bllok i ri', True),
+    ('blloqet_lista', 'lista', '📄 Lista vjetore', False),
+    ('blloqet_arkivi', 'arkivi', '🗂️ Arkivi & pagesat', False),
+    ('blloqet_statistika', 'statistika', '📈 Statistikat', False),
+    ('blloqet_plotesimi', 'plotesimi', '✍️ Nga letra / Excel', True),
+]
+
+
 @login_required
-def blloqet_faqja(request):
-    """Blloqet e Myftinisë: lista vjetore (si ajo që dorëzohet), datat e marrjes / dorëzimit, statistikat,
-    importi i listave të vjetra nga Excel (parapamje → konfirmim) dhe eksporti PDF / Excel."""
-    from . import analiza, blloqet
-    from .forms import BllokuFaturaveForm
+def blloqet_faqja(request, pamja='dore'):
+    """Blloqet e Myftinisë, të ndara në faqe: në dorë (rezervë / në përdorim / të mbushura), bllok i ri (nga telefoni),
+    lista vjetore (si ajo që dorëzohet), arkivi me pagesat e çdo blloku, statistikat, plotësimi nga letra / Excel.
+    Veprimet POST dhe eksportet PDF / Excel pranohen nga çdo faqe."""
+    from . import blloqet
+    from .forms import BllokMarrjaForm, BllokuFaturaveForm
     from .models import BllokuFaturave
     if not mund_shikoje(request.user):
         return redirect('dashboard')
-    from .forms import BllokMarrjaForm
     mund = mund_regjistrojë(request.user)
-    lloji = request.GET.get('lloji') if request.GET.get('lloji') in dict(BllokuFaturave.LLOJI_CHOICES) else 'antaresia'
-    vitet = sorted({b.viti_i_listes for b in BllokuFaturave.objects.filter(lloji=lloji)} | {timezone.localdate().year}, reverse=True)
+    if pamja in ('i_ri', 'plotesimi') and not mund:
+        return redirect('blloqet')
+    llojet_e_listes = dict(blloqet.LLOJET_E_LISTES)
+    lloji = request.GET.get('lloji') if request.GET.get('lloji') in llojet_e_listes else 'antaresia'
     viti = int(request.GET['viti']) if request.GET.get('viti', '').isdigit() else timezone.localdate().year
-    kthimi = f"{reverse('blloqet')}?lloji={lloji}&viti={viti}"
+    url_faqes = {p: reverse(emri) for emri, p, _, _ in FAQET_E_BLLOQEVE}
+    kthimi = f"{url_faqes['lista' if pamja == 'dore' else pamja]}?lloji={lloji}&viti={viti}"
 
     if request.GET.get('eksporto') == 'pdf':
         resp = HttpResponse(blloqet.pdf(viti, lloji, me_pagesat=bool(request.GET.get('me_pagesat'))), content_type='application/pdf')
-        resp['Content-Disposition'] = f'attachment; filename="blloqet_{viti}.pdf"'
+        resp['Content-Disposition'] = f'attachment; filename="blloqet_{lloji}_{viti}.pdf"'
         return resp
     if request.GET.get('eksporto') == 'excel':
         resp = HttpResponse(blloqet.excel(viti, lloji), content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-        resp['Content-Disposition'] = f'attachment; filename="blloqet_{viti}.xlsx"'
+        resp['Content-Disposition'] = f'attachment; filename="blloqet_{lloji}_{viti}.xlsx"'
         return resp
 
     form, parapamja, gabimet_importit = None, request.session.get('importi_blloqeve'), []
-    form_marrja = BllokMarrjaForm(initial={'lloji': lloji, 'data_marrjes': timezone.localdate()}) if mund else None
+    form_marrja = None
+    if mund:
+        form_marrja = BllokMarrjaForm(initial={'lloji': request.GET.get('si') if request.GET.get('si') in dict(
+            BllokuFaturave.LLOJI_CHOICES) else 'antaresia', 'data_marrjes': timezone.localdate()})
     instanca = None
     if request.GET.get('ndrysho', '').isdigit():
         instanca = get_object_or_404(BllokuFaturave, pk=request.GET['ndrysho'])
@@ -533,20 +550,26 @@ def blloqet_faqja(request):
             form_marrja = BllokMarrjaForm(request.POST)
             if form_marrja.is_valid():
                 b = form_marrja.save()
-                messages.success(request, f'Blloku {b.blloku} ({b.get_lloji_display()}) u regjistrua në rezervë.')
-                return redirect(f"{reverse('blloqet')}?lloji={b.lloji}&viti={viti}")
+                messages.success(request, f'📦 Blloku {b.blloku} ({blloqet.EMRI_I_LLOJIT.get(b.lloji)}'
+                                          f'{" · " + b.qellimi if b.qellimi else ""}) u shënua në rezervë.')
+                if request.POST.get('edhe_nje'):   # "Ruaj dhe shëno edhe një" — mbetet te forma me të njëjtin lloj
+                    return redirect(f"{url_faqes['i_ri']}?si={b.lloji}")
+                return redirect(url_faqes['dore'])
+            pamja = 'i_ri'
         elif veprimi == 'ruaj':
             instanca = get_object_or_404(BllokuFaturave, pk=request.POST['pk']) if request.POST.get('pk', '').isdigit() else None
             form = BllokuFaturaveForm(request.POST, instance=instanca)
             if form.is_valid():
                 b = form.save()
                 messages.success(request, f'Blloku {b.blloku} u ruajt.')
-                return redirect(f"{reverse('blloqet')}?lloji={b.lloji}&viti={b.viti_i_listes}")
+                lloji_i_listes = b.lloji if b.lloji in llojet_e_listes else 'antaresia'
+                return redirect(f"{url_faqes['lista']}?lloji={lloji_i_listes}&viti={b.viti_i_listes}")
+            pamja = 'plotesimi'
         elif veprimi == 'fshi' and është_admin(request.user):
             b = get_object_or_404(BllokuFaturave, pk=request.POST.get('pk'))
             b.delete()
             messages.success(request, f'Blloku {b.blloku} u hoq nga lista (pagesat e tij nuk preken).')
-            return redirect(kthimi)
+            return redirect(request.POST.get('kthehu') if request.POST.get('kthehu', '').startswith('/blloqet/') else kthimi)
         elif veprimi == 'importo' and request.FILES.get('skedari'):
             try:
                 lexuar, gabimet_importit = blloqet.lexo_excel(request.FILES['skedari'])
@@ -554,14 +577,15 @@ def blloqet_faqja(request):
                 lexuar, gabimet_importit = [], [f'Skedari nuk u lexua: {e}']
             request.session['importi_blloqeve'] = blloqet.serializo(lexuar) if lexuar else None
             parapamja = request.session['importi_blloqeve']
+            pamja = 'plotesimi'
         elif veprimi == 'konfirmo' and parapamja:
             reja, perditesuara = blloqet.ruaj_importin(blloqet.deserializo(parapamja), lloji)
             request.session.pop('importi_blloqeve', None)
             messages.success(request, f'Importi u krye: {reja} blloqe të reja, {perditesuara} të përditësuara.')
-            return redirect(kthimi)
+            return redirect(f"{url_faqes['lista']}?lloji={lloji}&viti={viti}")
         elif veprimi == 'anulo':
             request.session.pop('importi_blloqeve', None)
-            return redirect(kthimi)
+            return redirect(f"{url_faqes['plotesimi']}?lloji={lloji}&viti={viti}")
         elif veprimi == 'llogaria' and është_admin(request.user):
             from .forms import LlogariaMyftiniseForm
             from .models import LlogariaMyftinise
@@ -575,38 +599,68 @@ def blloqet_faqja(request):
                 if dokumenti_vjeter and ll.dokumenti.name != dokumenti_vjeter:
                     ll.dokumenti.storage.delete(dokumenti_vjeter)   # dokumenti i zëvendësuar
                 messages.success(request, f'Llogaria e Myftinisë për {ll.viti} u ruajt.')
-                return redirect(f"{reverse('blloqet')}?lloji=antaresia&viti={ll.viti}#llogaria")
+                return redirect(f"{url_faqes['lista']}?lloji=antaresia&viti={ll.viti}#llogaria")
             messages.error(request, 'Llogaria nuk u ruajt: ' + '; '.join(e for v in form_llogaria.errors.values() for e in v))
-            return redirect(kthimi + '#llogaria')
-    if form is None and mund:
-        initial = {'viti': viti}
-        if request.GET.get('shto'):
-            initial['blloku'] = request.GET['shto']
-        form = BllokuFaturaveForm(instance=instanca, initial=initial if instanca is None else None)
+            return redirect(f"{url_faqes['lista']}?lloji=antaresia&viti={viti}#llogaria")
 
-    lista, pa_regjister = blloqet.rreshtat(viti, lloji)
-    stat = blloqet.statistika(lista)
-    krahasimi = blloqet.krahasimi_i_viteve(lloji)
-    grafiket = {
-        'blloqet': [{'blloku': r['b'].blloku, 'totali': float(r['totali']), 'app': float(r['app_totali']),
-                     'antare': r['antare'], 'dorezuar': r['b'].data_dorezimit.strftime('%d.%m.%Y') if r['b'].data_dorezimit else ''}
-                    for r in lista],
-        'mujore': stat['mujore'], 'krahasimi': krahasimi, 'viti': viti,
+    vitet = sorted({b.viti_i_listes for b in BllokuFaturave.objects.filter(lloji=lloji)} | {timezone.localdate().year}, reverse=True)
+    ctx = {
+        'pamja': pamja, 'viti': viti, 'vitet': vitet, 'lloji': lloji, 'llojet': blloqet.LLOJET_E_LISTES,
+        'emri_llojit': llojet_e_listes[lloji], 'mund': mund, 'eshte_admin': është_admin(request.user),
+        'skedat': [(url_faqes[p], p, titulli) for _, p, titulli, vetem_mund in FAQET_E_BLLOQEVE if mund or not vetem_mund],
+        'url_faqes': url_faqes, 'emrat_e_llojeve': blloqet.EMRI_I_LLOJIT,
+        'faqja_aktive': f'blloqet_{pamja}',
     }
-    return render(request, 'dashboard/blloqet.html', {
-        'viti': viti, 'vitet': vitet, 'lista': lista, 'pa_regjister': pa_regjister, 's': stat,
-        'lloji': lloji, 'llojet': BllokuFaturave.LLOJI_CHOICES, 'emri_llojit': dict(BllokuFaturave.LLOJI_CHOICES)[lloji],
-        'regjistri': blloqet.regjistri(), 'statuset': blloqet.STATUSET, 'form_marrja': form_marrja,
-        'grupet_e_regjistrit': [('rezerve', '📦 Në rezervë (të marrë, pa filluar)', '#94A3B8'),
-                                ('perdorim', '✍️ Në përdorim tani', '#2a78d6'),
-                                ('mbushur', '✅ Të mbushur — për dorëzim', '#1baf7a')],
-        'krahasimi': krahasimi, 'grafiket': grafiket, 'form': form, 'ndryshim': instanca, 'mund': mund,
-        'mbulimi': list(reversed(analiza.antaresia(timezone.localdate().year)['mbulimi'])),
-        'eshte_admin': është_admin(request.user),
-        'parapamja': blloqet.deserializo(parapamja) if parapamja else None, 'gabimet_importit': gabimet_importit,
-        **_pasqyra_me_myftinine(viti, stat, lloji, request.user),
-        'faqja_aktive': 'blloqet',
-    })
+    if pamja in ('dore', 'i_ri'):
+        regjistri = blloqet.regjistri()
+        ctx.update({
+            'regjistri': regjistri, 'statuset': blloqet.STATUSET, 'form_marrja': form_marrja,
+            'grupet_e_regjistrit': [('mbushur', '✅ Të mbushura — për dorëzim', '#1baf7a',
+                                     'Printoni evidencën dhe dorëzojini në Myftini.'),
+                                    ('perdorim', '✍️ Në përdorim tani', '#2a78d6', 'Pagesat e reja shkojnë këtu.'),
+                                    ('rezerve', '📦 Në rezervë', '#94A3B8', 'Të marrë nga Myftinia, ende pa pagesa.')],
+            'te_fundit': BllokuFaturave.objects.filter(data_dorezimit__isnull=True).order_by('-krijuar_me')[:6],
+            'dorezuar_se_fundmi': BllokuFaturave.objects.filter(data_dorezimit__isnull=False).order_by('-data_dorezimit', '-pk')[:5],
+            'sa_ne_dore': sum(len(v) for v in regjistri.values()),
+        })
+    elif pamja == 'lista':
+        lista, pa_regjister = blloqet.rreshtat(viti, lloji)
+        stat = blloqet.statistika(lista)
+        ctx.update({'lista': lista, 'pa_regjister': pa_regjister, 's': stat,
+                    'titulli_listes': blloqet.titulli_i_listes(lloji, viti),
+                    'etiketa_totalit': blloqet.etiketa_e_totalit(lloji, viti),
+                    **_pasqyra_me_myftinine(viti, stat, lloji, request.user)})
+    elif pamja == 'arkivi':
+        ctx['arkivi'] = blloqet.arkivi()
+        ctx['statuset'] = {'rezerve': 'Në rezervë', 'perdorim': 'Në përdorim', 'mbushur': 'E mbushur — për dorëzim',
+                           'dorezuar': 'I dorëzuar'}
+        ctx['vitet_arkivit'] = sorted({r['viti'] for r in ctx['arkivi']}, reverse=True)
+    elif pamja == 'statistika':
+        from . import analiza
+        lista, _ = blloqet.rreshtat(viti, lloji)
+        stat = blloqet.statistika(lista)
+        krahasimi = blloqet.krahasimi_i_viteve(lloji)
+        ctx.update({
+            's': stat, 'krahasimi': krahasimi,
+            'grafiket': {
+                'blloqet': [{'blloku': r['b'].blloku, 'totali': float(r['totali']), 'app': float(r['app_totali']),
+                             'antare': r['antare'],
+                             'dorezuar': r['b'].data_dorezimit.strftime('%d.%m.%Y') if r['b'].data_dorezimit else ''}
+                            for r in lista],
+                'mujore': stat['mujore'], 'krahasimi': krahasimi, 'viti': viti},
+            'mbulimi': list(reversed(analiza.antaresia(timezone.localdate().year)['mbulimi'])) if lloji == 'antaresia' else [],
+        })
+    elif pamja == 'plotesimi':
+        if form is None:
+            initial = {'viti': viti}
+            if request.GET.get('shto'):
+                initial['blloku'] = request.GET['shto']
+            form = BllokuFaturaveForm(instance=instanca, initial=initial if instanca is None else None)
+        lista, pa_regjister = blloqet.rreshtat(viti, lloji)
+        ctx.update({'form': form, 'ndryshim': instanca, 'lista': lista, 'pa_regjister': pa_regjister,
+                    'parapamja': blloqet.deserializo(parapamja) if parapamja else None,
+                    'gabimet_importit': gabimet_importit})
+    return render(request, f'dashboard/blloqet/{pamja}.html', ctx)
 
 
 def _pasqyra_me_myftinine(viti, stat, lloji, user):
@@ -672,11 +726,11 @@ def blloku_detaje(request, pk):
     # sa vite antarësie / varrezash u paguan në këtë bllok (2025–2026 = 2 vite)
     vite = sum(r['pagese'].nr_viteve for r in pagesat if r.get('pagese') is not None and hasattr(r['pagese'], 'nr_viteve'))
     return render(request, 'dashboard/blloku_detaje.html', {
-        'b': b, 'g': g, 'pagesat': pagesat, 'vite': vite, 'i_brendshem': b.lloji != 'antaresia',
+        'emri_llojit': blloqet.EMRI_I_LLOJIT.get(b.lloji, b.get_lloji_display()), 'b': b, 'g': g, 'pagesat': pagesat, 'vite': vite, 'i_brendshem': b.lloji != 'antaresia',
         'gjithsej_den': (g['den'] + b.kembimi_den) if b.kembimi_den else None, 'form': form, 'mund': mund, 'statusi': blloqet.STATUSET[g['statusi']],
         'sugjerimi_den': sugjerimi_den, 'kursi': (b.kembimi_den / g['eur']) if b.kembimi_den and g['eur'] else None,
         'neto_den': (b.dorezuar_den - (b.kthyer_den or 0)) if b.dorezuar_den else None,
-        'faqja_aktive': 'blloqet',
+        'faqja_aktive': 'blloqet_arkivi' if b.data_dorezimit else 'blloqet_dore',
     })
 
 

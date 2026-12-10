@@ -1,0 +1,93 @@
+{% extends 'dashboard/blloqet/baza.html' %}
+{% load shumat widget_tweaks %}
+{% block titulli_faqes %}Plotësimi i listave{% endblock %}
+{% block nentitulli %}Për blloqet e vjetra ose pjesët e shkruara para aplikacionit: shifrat nga letra dhe importi i listave nga Excel.{% endblock %}
+{% block faqja %}
+<div class="bi-filtrat" style="margin-bottom:14px;">
+  <div class="bi-slicer"><div class="bi-slicer-t">Blloqet e</div>
+    <div class="bi-chips">{% for k, e in llojet %}<a class="bi-chip{% if k == lloji %} aktiv{% endif %}" href="?lloji={{ k }}&viti={{ viti }}" style="text-decoration:none;">{{ e }}</a>{% endfor %}</div></div>
+  <div class="bi-slicer"><div class="bi-slicer-t">Viti</div>
+    <div class="bi-chips">{% for v in vitet %}<a class="bi-chip{% if v == viti %} aktiv{% endif %}" href="?lloji={{ lloji }}&viti={{ v }}" style="text-decoration:none;">{{ v }}</a>{% endfor %}</div></div>
+</div>
+<div class="bi-rrjeta bi-r-2">
+    <section class="bi-karta" id="forma">
+      <header><div><h5>{% if ndryshim %}✏️ Ndrysho bllokun {{ ndryshim.blloku }}{% else %}✍️ Shto bllok në listë (shifra nga letra){% endif %}</h5>
+        <span class="bi-shenim">Për blloqe të vjetra ose pjesë të shkruara para aplikacionit. Blloqet e reja shënojini te "➕ Bllok i ri".</span></div></header>
+      <form method="post">
+        {% csrf_token %}<input type="hidden" name="veprimi" value="ruaj">{% if ndryshim %}<input type="hidden" name="pk" value="{{ ndryshim.pk }}">{% endif %}
+        <div class="grid-3">
+          <div class="forma-grup"><label>Blloku</label>{% render_field form.blloku placeholder="p.sh. 1395" inputmode="numeric" %}{% for e in form.blloku.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+          <div class="forma-grup"><label>Viti i listës</label>{% render_field form.viti %}</div>
+          <div class="forma-grup"><label>Nr. në listë</label>{% render_field form.nr_rendor placeholder="vetë" %}</div>
+          <div class="forma-grup"><label>📥 Marrë më</label>{% render_field form.data_marrjes %}</div>
+          <div class="forma-grup"><label>📤 Dorëzuar më</label>{% render_field form.data_dorezimit %}</div>
+          <div class="forma-grup"><label>Antarë (sipas listës)</label>{% render_field form.antare %}</div>
+          <div class="forma-grup"><label>Shuma den (sipas listës)</label>{% render_field form.shuma_den %}</div>
+          <div class="forma-grup"><label>Shuma € (sipas listës)</label>{% render_field form.shuma_eur %}</div>
+          <div class="forma-grup"><label>Totali € (sipas listës)</label>{% render_field form.totali_eur %}</div>
+        </div>
+        <div class="forma-grup"><label>Shënime</label>{% render_field form.shenime %}</div>
+        <p class="ndihma">Shifrat e listës lërini bosh nëse gjithë blloku është regjistruar në aplikacion — atëherë llogariten vetë.</p>
+        <button type="submit" class="btn-kryesor">💾 Ruaj</button>{% if ndryshim %} <a href="{{ url_faqes.plotesimi }}?lloji={{ lloji }}&viti={{ viti }}" class="btn-dytësor">Anulo</a>{% endif %}
+      </form>
+    </section>
+
+    <section class="bi-karta">
+      <header><div><h5>📥 Importo listat e vjetra nga Excel</h5>
+        <span class="bi-shenim">Kolonat: Viti · Nr · Blloku · Data e marrjes · Data e dorëzimit · Antarë · Shuma den · Shuma € · Totali € · Shënime</span></div></header>
+      {% if parapamja %}
+      <p><strong>Parapamja: {{ parapamja|length }} blloqe.</strong> Kontrollojini, pastaj konfirmoni. (Blloqet me të njëjtin vit + nr përditësohen.)</p>
+      <div style="max-height:320px; overflow:auto; margin-bottom:10px;">
+        <table class="tabela-xhami" style="font-size:12.5px;">
+          <thead><tr><th>Viti</th><th>Nr</th><th>Blloku</th><th>Marrë</th><th>Dorëzuar</th><th>Antarë</th><th>Den</th><th>€</th><th>Totali</th></tr></thead>
+          <tbody>{% for r in parapamja %}<tr><td>{{ r.viti }}</td><td>{{ r.nr_rendor|default:"" }}</td><td>{{ r.blloku }}</td>
+            <td>{{ r.data_marrjes|date:"d.m.Y"|default:"—" }}</td><td>{{ r.data_dorezimit|date:"d.m.Y"|default:"—" }}</td><td>{{ r.antare|default:"" }}</td>
+            <td>{{ r.shuma_den|shuma:"MKD" }}</td><td>{{ r.shuma_eur|shuma:"EUR" }}</td><td>{{ r.totali_eur|shuma:"EUR" }}</td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+      <form method="post" class="flex gap-3">{% csrf_token %}
+        <button type="submit" name="veprimi" value="konfirmo" class="btn-kryesor">✅ Konfirmo importin</button>
+        <button type="submit" name="veprimi" value="anulo" class="btn-dytësor">Anulo</button>
+      </form>
+      {% else %}
+      <form method="post" enctype="multipart/form-data" class="flex gap-3" style="flex-wrap:wrap; align-items:center;">
+        {% csrf_token %}<input type="hidden" name="veprimi" value="importo">
+        <input type="file" name="skedari" accept=".xlsx" required>
+        <button type="submit" class="btn-kryesor">Shiko parapamjen</button>
+      </form>
+      {% endif %}
+      {% for g in gabimet_importit %}<p class="gabim-fusha">{{ g }}</p>{% endfor %}
+    </section>
+</div>
+
+<section class="bi-karta">
+  <header><div><h5>🧾 {{ emri_llojit }} — blloqet e listës {{ viti }}</h5><span class="bi-shenim">✏️ ndrysho shifrat e listës · 🗑️ hiq nga lista (pagesat nuk preken)</span></div></header>
+  <div style="overflow-x:auto;">
+  <table class="tabela-xhami tabela-regjistri">
+    <thead><tr><th>Nr</th><th>Blloku</th><th>Marrë</th><th>Dorëzuar</th><th class="djathtas">Antarë</th><th class="djathtas">Den</th><th class="djathtas">€</th>
+      <th class="djathtas">Totali</th><th class="djathtas">💻 Në aplikacion</th><th class="djathtas">📄 Para aplikacionit</th><th></th></tr></thead>
+    <tbody>
+    {% for r in lista %}
+    <tr{% if ndryshim and ndryshim.pk == r.b.pk %} style="background:#eef5fd;"{% endif %}>
+      <td class="tekst-dytësor">{{ r.nr }}</td>
+      <td><a href="{% url 'blloku_detaje' r.b.pk %}"><strong>{{ r.b.blloku }}</strong></a></td>
+      <td>{{ r.b.data_marrjes|date:"d.m.Y"|default:"—" }}</td><td>{{ r.b.data_dorezimit|date:"d.m.Y"|default:"—" }}</td>
+      <td class="djathtas">{{ r.antare|default:"" }}</td><td class="djathtas">{{ r.den|shuma:"MKD" }}</td><td class="djathtas">{{ r.eur|shuma:"EUR" }}</td>
+      <td class="djathtas"><strong>{{ r.totali|shuma:"EUR" }}</strong></td>
+      <td class="djathtas">{% if r.app_nr %}{{ r.app_nr }} · {{ r.app_totali|shuma:"EUR" }}{% endif %}</td>
+      <td class="djathtas">{% if r.para_totali %}{{ r.para_nr }} · {{ r.para_totali|shuma:"EUR" }}{% endif %}</td>
+      <td style="white-space:nowrap;"><a class="btn-ikon" href="?lloji={{ lloji }}&viti={{ viti }}&ndrysho={{ r.b.pk }}#forma" title="Ndrysho">✏️</a>
+        {% if eshte_admin %}<form method="post" style="display:inline;" onsubmit="return confirm('Ta heq bllokun {{ r.b.blloku }} nga lista? Pagesat nuk preken.');">{% csrf_token %}
+          <input type="hidden" name="veprimi" value="fshi"><input type="hidden" name="pk" value="{{ r.b.pk }}">
+          <input type="hidden" name="kthehu" value="{{ request.get_full_path }}"><button class="btn-ikon" title="Hiq nga lista">🗑️</button></form>{% endif %}</td>
+    </tr>
+    {% empty %}<tr><td colspan="11" style="text-align:center; padding:24px; color:var(--tekst-dytësor);">Asnjë bllok për {{ viti }}.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if pa_regjister %}
+  <p class="ndihma" style="margin-top:10px;">💻 Blloqe me pagesa që s'janë ende në listë:
+    {% for b in pa_regjister %}<a href="?lloji={{ lloji }}&viti={{ viti }}&shto={{ b.blloku }}#forma" class="badge-kafe" style="margin-right:4px;">➕ {{ b.blloku }} ({{ b.nr }} pagesa · {{ b.totali|euro }})</a>{% endfor %}</p>
+  {% endif %}
+</section>
+{% endblock %}

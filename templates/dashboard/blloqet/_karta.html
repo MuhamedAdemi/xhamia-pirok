@@ -1,0 +1,16 @@
+{% load shumat %}<a class="bl-karta {{ g.statusi }}" href="{% url 'blloku_detaje' b.pk %}" data-kerko="{{ b.blloku }} {{ b.qellimi|lower }} {{ b.nr_nga }} {{ b.nr_deri }}">
+  <div class="bl-karta-koka">
+    <span class="bl-karta-nr">{{ b.blloku }}</span>
+    <span class="bl-lloji {{ b.lloji }}">{{ emrat_e_llojeve|get_item:b.lloji }}</span>
+  </div>
+  {% if b.qellimi %}<span class="bl-qellimi">🎯 {{ b.qellimi }}</span>{% endif %}
+  <div class="bl-karta-rresht">
+    {% if b.nr_nga %}<span>nr {{ b.nr_nga }}–{{ b.nr_deri|default:"…" }}</span>{% endif %}
+    {% if g.statusi == 'rezerve' %}<span>marrë {{ b.data_marrjes|date:"d.m.Y"|default:"—" }}</span>
+    {% else %}<span><strong>{{ g.pagesa }}</strong> pagesa · <strong>{{ g.totali|euro }}</strong></span>{% endif %}
+  </div>
+  {% if g.gjithsej %}<div class="bl-shiriti" title="{{ g.te_zena }} nga {{ g.gjithsej }} fatura"><span style="width:{% widthratio g.te_zena g.gjithsej 100 %}%;"></span></div>
+  <div class="bl-karta-rresht"><span>{{ g.te_zena }} / {{ g.gjithsej }} fatura</span>{% if g.i_radhes %}<span>e radhës: <strong>{{ g.i_radhes }}</strong></span>{% endif %}</div>{% endif %}
+  {% if b.lloji == 'fond' %}<div class="bl-karta-rresht"><span>bëhet vetë fond xhamie ose varrezash me pagesën e parë</span></div>{% endif %}
+  {% if g.statusi == 'mbushur' %}<span class="bl-cta">📤 Dorëzoje në Myftini ›</span>{% endif %}
+</a>

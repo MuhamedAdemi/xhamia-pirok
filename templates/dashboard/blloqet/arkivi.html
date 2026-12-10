@@ -1,0 +1,104 @@
+{% extends 'dashboard/blloqet/baza.html' %}
+{% load shumat %}
+{% block titulli_faqes %}Arkivi i blloqeve{% endblock %}
+{% block nentitulli %}Çdo bllok veç e veç: hapeni për të parë pagesat brenda (kush, sa, cili numër), ose printojeni. Kërkoni me numrin e bllokut.{% endblock %}
+
+{% block faqja %}
+<div class="bl-kerkimi" role="search">
+  <div><div class="bi-slicer-t">Kërko</div>
+    <input type="search" id="blKerko" placeholder="Nr. i bllokut, p.sh. 1395" inputmode="numeric" aria-label="Kërko bllokun"></div>
+  <div class="bi-slicer"><div class="bi-slicer-t">Lloji</div>
+    <div class="bi-chips" data-filtri="lloji">
+      <button type="button" class="bi-chip aktiv" data-v="">Të gjitha</button>
+      <button type="button" class="bi-chip" data-v="antaresia">Antarësi</button>
+      <button type="button" class="bi-chip" data-v="fondi">Fond xhamie</button>
+      <button type="button" class="bi-chip" data-v="varrezat">Fond varrezash</button>
+      <button type="button" class="bi-chip" data-v="fond">Fond pa vendosur</button>
+    </div></div>
+  <div class="bi-slicer"><div class="bi-slicer-t">Gjendja</div>
+    <div class="bi-chips" data-filtri="statusi">
+      <button type="button" class="bi-chip aktiv" data-v="">Të gjitha</button>
+      <button type="button" class="bi-chip" data-v="dorezuar">📤 Të dorëzuara</button>
+      <button type="button" class="bi-chip" data-v="mbushur">✅ Për dorëzim</button>
+      <button type="button" class="bi-chip" data-v="perdorim">✍️ Në përdorim</button>
+      <button type="button" class="bi-chip" data-v="rezerve">📦 Rezervë</button>
+    </div></div>
+  <div class="bi-slicer"><div class="bi-slicer-t">Viti</div>
+    <div class="bi-chips" data-filtri="viti">
+      <button type="button" class="bi-chip aktiv" data-v="">Të gjitha</button>
+      {% for v in vitet_arkivit %}<button type="button" class="bi-chip" data-v="{{ v }}">{{ v }}</button>{% endfor %}
+    </div></div>
+</div>
+
+{% regroup arkivi by viti as sipas_vitit %}
+{% for grupi in sipas_vitit %}
+<section class="bl-viti" data-viti="{{ grupi.grouper }}">
+  <div class="bl-viti-koka"><h4>{{ grupi.grouper }}</h4><span><span class="bl-sa">{{ grupi.list|length }}</span> blloqe</span></div>
+  <div class="bl-rrjeta">
+    {% for r in grupi.list %}
+    <article class="bl-karta {{ r.g.statusi }}" data-lloji="{{ r.b.lloji }}" data-statusi="{{ r.g.statusi }}"
+             data-kerko="{{ r.b.blloku }} {{ r.b.qellimi|lower }} {{ r.b.nr_nga }} {{ r.b.nr_deri }}">
+      <div class="bl-karta-koka">
+        <span class="bl-karta-nr">{{ r.b.blloku }}</span>
+        <span class="bl-lloji {{ r.b.lloji }}">{{ r.lloji_emri }}</span>
+      </div>
+      {% if r.b.qellimi %}<span class="bl-qellimi">🎯 {{ r.b.qellimi }}</span>{% endif %}
+      <div class="bl-karta-rresht"><span class="bl-gjendja {{ r.g.statusi }}">{{ statuset|get_item:r.g.statusi|default:r.g.statusi }}</span>
+        {% if r.b.nr_nga %}<span>nr {{ r.b.nr_nga }}–{{ r.b.nr_deri }}</span>{% endif %}</div>
+      {% if r.b.data_marrjes or r.b.data_dorezimit %}<div class="bl-karta-rresht">
+        {% if r.b.data_marrjes %}<span>marrë {{ r.b.data_marrjes|date:"d.m.Y" }}</span>{% endif %}
+        {% if r.b.data_dorezimit %}<span>dorëzuar <strong>{{ r.b.data_dorezimit|date:"d.m.Y" }}</strong></span>{% endif %}
+      </div>{% endif %}
+      {% if not r.antare and not r.totali %}<div class="bl-karta-rresht"><span>ende pa pagesa</span></div>{% else %}
+      <div class="bl-karta-rresht">
+        <span><strong>{{ r.antare }}</strong> {% if r.b.lloji == 'antaresia' %}antarë{% else %}pagesa{% endif %}</span>
+        {% if r.den %}<span>{{ r.den|shuma:"MKD" }}</span>{% endif %}{% if r.eur %}<span>{{ r.eur|shuma:"EUR" }}</span>{% endif %}
+        <span>Σ <strong>{{ r.totali|euro }}</strong></span>
+      </div>{% endif %}
+      {% if r.vetem_liste %}<div class="bl-karta-rresht"><span>📄 vetëm sipas listës (para aplikacionit)</span></div>{% endif %}
+      <div class="bl-karta-fundi">
+        <a href="{% url 'blloku_detaje' r.b.pk %}" class="kryesore">🧾 Pagesat ›</a>
+        {% if r.g.pagesa %}<a href="{% url 'fletorja_bllokut' %}?lloji={{ r.b.lloji }}&blloku={{ r.b.blloku }}&eksporto=pdf" title="Printo evidencën e bllokut">🖨️ PDF</a>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+{% empty %}
+<div class="bl-bosh">Asnjë bllok ende.</div>
+{% endfor %}
+<div class="bl-asnje" id="blAsnje">Asnjë bllok nuk përputhet me kërkimin.</div>
+{% endblock %}
+
+{% block skripte %}
+<script>
+(function () {
+  var filtrat = { lloji: '', statusi: '', viti: '' };
+  var kerko = document.getElementById('blKerko');
+  function apliko() {
+    var q = (kerko.value || '').trim().toLowerCase(), gjithsej = 0;
+    document.querySelectorAll('.bl-viti').forEach(function (s) {
+      var sa = 0, vitiOk = !filtrat.viti || s.dataset.viti === filtrat.viti;
+      s.querySelectorAll('.bl-karta').forEach(function (k) {
+        var ok = vitiOk && (!filtrat.lloji || k.dataset.lloji === filtrat.lloji) && (!filtrat.statusi || k.dataset.statusi === filtrat.statusi)
+                 && (!q || k.dataset.kerko.indexOf(q) !== -1);
+        k.style.display = ok ? '' : 'none';
+        if (ok) sa++;
+      });
+      s.style.display = sa ? '' : 'none';
+      s.querySelector('.bl-sa').textContent = sa;
+      gjithsej += sa;
+    });
+    document.getElementById('blAsnje').style.display = gjithsej ? 'none' : 'block';
+  }
+  document.querySelectorAll('[data-filtri]').forEach(function (grupi) {
+    grupi.addEventListener('click', function (e) {
+      var b = e.target.closest('.bi-chip'); if (!b) return;
+      grupi.querySelectorAll('.bi-chip').forEach(function (x) { x.classList.toggle('aktiv', x === b); });
+      filtrat[grupi.dataset.filtri] = b.dataset.v; apliko();
+    });
+  });
+  kerko.addEventListener('input', apliko);
+})();
+</script>
+{% endblock %}

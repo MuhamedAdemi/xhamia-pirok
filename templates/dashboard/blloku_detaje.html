@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
 {% load static shumat widget_tweaks %}
 {% block titulli %}Blloku {{ b.blloku }} — Xhamia Pirok{% endblock %}
-{% block stile %}<link rel="stylesheet" href="{% static 'css/bi.css' %}">{% endblock %}
+{% block stile %}<link rel="stylesheet" href="{% static 'css/bi.css' %}"><link rel="stylesheet" href="{% static 'css/blloqet.css' %}">{% endblock %}
 
 {% block kontent %}
 <div class="page-header">
   <div class="flex items-center gap-3">
-    <a href="{% url 'blloqet' %}?lloji={{ b.lloji }}&viti={{ b.viti_i_listes }}" class="btn-dytësor btn-sm">← Blloqet</a>
+    <a href="{% if b.data_dorezimit %}{% url 'blloqet_arkivi' %}{% else %}{% url 'blloqet' %}{% endif %}" class="btn-dytësor btn-sm">← {% if b.data_dorezimit %}Arkivi{% else %}Në dorë{% endif %}</a>
     <div>
-      <h2>📦 Blloku {{ b.blloku }} — {{ b.get_lloji_display }}</h2>
-      <p>{{ statusi }}{% if b.nr_nga %} · faturat {{ b.nr_nga }}–{{ b.nr_deri }}{% endif %}{% if b.data_marrjes %} · marrë më {{ b.data_marrjes|date:"d.m.Y" }}{% endif %}
+      <h2>📦 Blloku {{ b.blloku }} <span class="bl-lloji {{ b.lloji }}" style="font-size:14px; vertical-align:middle;">{{ emri_llojit }}</span></h2>
+      <p>{% if b.qellimi %}<strong>🎯 {{ b.qellimi }}</strong> · {% endif %}{{ statusi }}{% if b.nr_nga %} · faturat {{ b.nr_nga }}–{{ b.nr_deri }}{% endif %}{% if b.data_marrjes %} · marrë më {{ b.data_marrjes|date:"d.m.Y" }}{% endif %}
         {% if b.data_dorezimit %} · dorëzuar më {{ b.data_dorezimit|date:"d.m.Y" }} (lista e {{ b.viti_i_listes }}){% endif %}</p>
     </div>
   </div>
@@ -34,12 +34,16 @@
       <div class="bi-kpi-vlera">{% if gjithsej_den %}{{ gjithsej_den|shuma:"MKD" }}{% else %}{{ g.totali|euro }}{% endif %}</div>
       <div class="bi-kpi-nen">{% if gjithsej_den %}{{ g.den|shuma:"MKD"|default:"0 den" }} në dorë + {{ b.kembimi_den|shuma:"MKD" }} nga eurot · ≈ {{ g.totali|euro }}
         {% elif not i_brendshem and g.eur %}shënoni sa den u bënë eurot → del totali në den{% elif g.e_para %}pagesat nga {{ g.e_para|date:"d.m.Y" }} deri {{ g.e_fundit|date:"d.m.Y" }}{% endif %}</div></div>
-    {% if b.lloji != 'fondi' %}
+    {% if b.lloji == 'antaresia' or b.lloji == 'varrezat' %}
     <div class="bi-kpi"><div class="bi-kpi-etiketa">Vite të paguara</div><div class="bi-kpi-vlera">{{ vite }}</div>
       <div class="bi-kpi-nen">{% if b.lloji == 'antaresia' %}vite antarësie{% else %}vite varrezash{% endif %} në {{ g.pagesa }} pagesa (2025–2026 = 2 vite)</div></div>
     {% endif %}
   </div>
 
+  {% if b.lloji == 'fond' %}
+  <div class="bl-shenim-auto">🤲 Ky është bllok <strong>Fondi</strong> i pavendosur: me pagesën e parë që regjistrohet me të, bëhet vetë
+    <strong>Fond i xhamisë</strong> (dhurim) ose <strong>Fond i varrezave</strong> (pagesë varrezash).</div>
+  {% endif %}
   {% if g.mungojne %}
   <div class="njoftim paralajmërim" style="margin-bottom:16px;">⚠️ Numra pa pagesë në këtë bllok: <strong>{{ g.mungojne|join:", " }}</strong>
     — regjistrojini, ose nëse janë prishur, shënojini te <a href="{% url 'fletorja_bllokut' %}?lloji={{ b.lloji }}&blloku={{ b.blloku }}">Fletorja e bllokut</a>.</div>
@@ -60,7 +64,8 @@
           <div class="forma-grup"><label>Data kur u mor</label>{% render_field form.data_marrjes %}</div>
           <div class="forma-grup"><label>Fatura e parë (nr)</label>{% render_field form.nr_nga inputmode="numeric" %}</div>
           <div class="forma-grup"><label>Fatura e fundit (nr)</label>{% render_field form.nr_deri inputmode="numeric" %}</div>
-          <div class="forma-grup" style="grid-column:span 2;"><label>Shënime</label>{% render_field form.shenime %}</div>
+          <div class="forma-grup"><label>Dedikimi / qëllimi</label>{% render_field form.qellimi placeholder="p.sh. Mirëmbajtje" %}</div>
+          <div class="forma-grup"><label>Shënime</label>{% render_field form.shenime %}</div>
         </div>
         {% for e in form.non_field_errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}
         <button type="submit" class="btn-kryesor">💾 Ruaj</button>
@@ -89,7 +94,8 @@
           <div class="forma-grup"><label>Fatura e parë (nr)</label>{% render_field form.nr_nga inputmode="numeric" %}</div>
           <div class="forma-grup"><label>Fatura e fundit (nr)</label>{% render_field form.nr_deri inputmode="numeric" %}</div>
           <div class="forma-grup"><label>Data kur u mor</label>{% render_field form.data_marrjes %}</div>
-          <div class="forma-grup"><label>Shënime</label>{% render_field form.shenime %}</div>
+          <div class="forma-grup"><label>Dedikimi / qëllimi</label>{% render_field form.qellimi %}</div>
+          <div class="forma-grup" style="grid-column:span 2;"><label>Shënime</label>{% render_field form.shenime %}</div>
         </div>
         {% for e in form.non_field_errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}
         <p class="ndihma">Pas datës së dorëzimit, blloku hyn te lista e atij viti (deri më 31.12; më vonë → viti tjetër).</p>

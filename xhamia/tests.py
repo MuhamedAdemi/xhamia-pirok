@@ -806,7 +806,7 @@ class MonitoruesEmailStafiTest(TestCase):
             r = self.client.get(url)
             self.assertRedirects(r, reverse('puna_antaresia'), fetch_redirect_response=False, msg_prefix=url)
         menyja = self.client.get(reverse('puna_antaresia'))
-        self.assertContains(menyja, 'Blloqet &amp; dorëzimi')
+        self.assertContains(menyja, 'Blloqet në dorë')
         self.assertNotContains(menyja, 'Letrat për borxh')
         self.assertContains(menyja, 'Pagesat dalëse')
         self.assertContains(menyja, 'Buxheti')
@@ -2051,9 +2051,9 @@ class BlloqetEMyftiniseBorxhlinjteTest(TestCase):
         self.assertEqual(r.status_code, 302)
         b.refresh_from_db()
         self.assertEqual(b.data_dorezimit, date(2026, 11, 28))
-        r = self.client.get(reverse('blloqet') + '?viti=2026')
+        r = self.client.get(reverse('blloqet_lista') + '?viti=2026')
         self.assertContains(r, 'Totali antarësi për 2026')
-        self.assertContains(r, 'sa shtëpi e kanë paguar çdo vit')
+        self.assertContains(self.client.get(reverse('blloqet_statistika') + '?viti=2026'), 'sa shtëpi e kanë paguar çdo vit')
         for formati in ('pdf', 'excel'):
             self.assertEqual(self.client.get(reverse('blloqet') + f'?viti=2026&eksporto={formati}').status_code, 200)
         self.assertEqual(self.client.get(reverse('blloqet') + '?viti=2026&eksporto=pdf&me_pagesat=1').status_code, 200)
@@ -2290,7 +2290,7 @@ class FondiSipasPeriudhesDheLlogariaMyftiniseTest(TestCase):
                 self.assertEqual(r.status_code, 302)
                 ll = LlogariaMyftinise.objects.get(viti=2026)
                 self.assertEqual(ll.gjithsej_den, Decimal('750000'))
-                r = self.client.get(reverse('blloqet') + '?lloji=antaresia&viti=2026')
+                r = self.client.get(reverse('blloqet_lista') + '?lloji=antaresia&viti=2026')
                 self.assertContains(r, 'Pasqyra e vitit 2026 me Myftininë')
                 self.assertContains(r, 'Rrogat e hoxhallarëve')
                 self.assertContains(r, '750.000 den')
@@ -2305,7 +2305,7 @@ class FondiSipasPeriudhesDheLlogariaMyftiniseTest(TestCase):
                 r = self.client.get(reverse('dokumenti_myftinise', args=[ll.pk]))
                 self.assertEqual(r.status_code, 200)
                 r.close()
-                r = self.client.get(reverse('blloqet') + '?lloji=antaresia&viti=2026')
+                r = self.client.get(reverse('blloqet_lista') + '?lloji=antaresia&viti=2026')
                 self.assertContains(r, 'Rrogat e hoxhallarëve')
                 self.assertNotContains(r, 'Ruaj llogarinë')
                 self.client.post(reverse('blloqet'), {'veprimi': 'llogaria', 'viti': 2026, 'rrogat_den': '1'})
@@ -2380,3 +2380,56 @@ class VarrezatTekstiDheListaShpejteTest(TestCase):
         self.assertContains(r, 'Ali &amp; &lt;b&gt;')        # emrat escapohen
         self.assertContains(r, '<span class="borxh-vite shume">2 vite</span>')
         self.assertContains(r, 'href="/shtepite/')
+
+
+class BlloqetEReTest(TestCase):
+    """Blloqet e ndara në faqe; bllok "Fond" i pavendosur që merr llojin nga pagesa e parë; arkivi; monitoruesi."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+
+    def test_fondi_i_pavendosur_dhe_faqet(self):
+        from . import blloqet
+        from .models import BllokuFaturave
+        r = self.client.post(reverse('blloqet_i_ri'), {'veprimi': 'merr', 'lloji': 'fond', 'blloku': '3503', 'qellimi': 'Mirëmbajtje',
+                                                        'nr_nga': '350101', 'nr_deri': '350150', 'data_marrjes': '2026-12-01',
+                                                        'shenime': '', 'edhe_nje': '1'})
+        self.assertRedirects(r, reverse('blloqet_i_ri') + '?si=fond', fetch_redirect_response=False)
+        b = BllokuFaturave.objects.get(blloku='3503')
+        self.assertEqual((b.lloji, b.qellimi), ('fond', 'Mirëmbajtje'))
+        # i njëjti nr te fondi i xhamisë refuzohet (e njëjta seri)
+        r = self.client.post(reverse('blloqet_i_ri'), {'veprimi': 'merr', 'lloji': 'fondi', 'blloku': '3503', 'data_marrjes': '2026-12-01'})
+        self.assertContains(r, 'është regjistruar tashmë')
+        self.assertEqual(BllokuFaturave.objects.count(), 1)
+        # faqet hapen
+        for emri in ('blloqet', 'blloqet_i_ri', 'blloqet_lista', 'blloqet_arkivi', 'blloqet_statistika', 'blloqet_plotesimi'):
+            self.assertEqual(self.client.get(reverse(emri)).status_code, 200, emri)
+        self.assertContains(self.client.get(reverse('blloqet')), 'Mirëmbajtje')
+        self.assertEqual(self.client.get(reverse('blloku_detaje', args=[b.pk])).status_code, 200)
+        # blloku "Fond" sugjerohet te dhurimet e fondit dhe bëhet "fondi" me pagesën e parë
+        r = self.client.get(reverse('shto_pagese_fondi'))
+        self.assertEqual((r.context['form'].initial['blloku'], r.context['form'].initial['nr_fatures']), ('3503', '350101'))
+        PagesaFondi.objects.create(blloku='3503', nr_fatures='350101', lloji='Fond Xhamie', emri_donatorit='Agim',
+                                   mbiemri_donatorit='Gashi', shuma=Decimal('50'), monedha='EUR', shuma_monedhe=Decimal('50'),
+                                   data_pageses=date(2026, 12, 2), arktar=self.admin)
+        self.assertEqual(BllokuFaturave.objects.count(), 1)              # s'u krijua bllok i dytë
+        b.refresh_from_db()
+        self.assertEqual(b.lloji, 'fondi')
+        self.assertEqual(blloqet.gjendja(b)['statusi'], 'perdorim')
+        self.assertIn('3503', [r['b'].blloku for r in blloqet.arkivi()])
+        r = self.client.get(reverse('blloqet_lista') + '?lloji=fondi&viti=2026')
+        self.assertContains(r, 'evidencë e brendshme')
+        self.assertContains(r, 'Totali pagesa për 2026')
+
+    def test_monitoruesi(self):
+        m = User.objects.create_user('mon', password='x')
+        ProfilStafi.objects.create(user=m, rol='MONITORUES')
+        self.client.force_login(m)
+        for emri in ('blloqet', 'blloqet_lista', 'blloqet_arkivi', 'blloqet_statistika'):
+            self.assertEqual(self.client.get(reverse(emri)).status_code, 200, emri)
+        for emri in ('blloqet_i_ri', 'blloqet_plotesimi'):
+            self.assertEqual(self.client.get(reverse(emri)).status_code, 302, emri)
+        r = self.client.get(reverse('blloqet'))
+        self.assertNotContains(r, 'Shëno bllok të marrë')

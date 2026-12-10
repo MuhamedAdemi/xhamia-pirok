@@ -745,8 +745,12 @@ class BllokuFaturave(models.Model):
     """Një bllok faturash i Myftinisë: kur u mor, kur u dorëzua dhe shumat sipas listës që i dorëzohet Myftinisë.
     Shumat e listës (`antare`, `shuma_den`, `shuma_eur`, `totali_eur`) janë për gjithë bllokun — edhe pagesat e
     shkruara para aplikacionit; pagesat e regjistruara në aplikacion llogariten veç (shih xhamia/blloqet.py)."""
-    LLOJI_CHOICES = [('antaresia', 'Antarësia'), ('varrezat', 'Varrezat'), ('fondi', 'Fondi')]
+    # 'fond' = bllok fondi i marrë pa e ditur ende për çka do përdoret: bëhet vetë 'fondi' (fondi i xhamisë) ose
+    # 'varrezat' (fondi i varrezave) kur regjistrohet pagesa e parë me të (shih _krijo_bllokun).
+    LLOJI_CHOICES = [('antaresia', 'Antarësia'), ('varrezat', 'Varrezat'), ('fondi', 'Fondi'),
+                     ('fond', 'Fond (vendoset vetë)')]
     lloji = models.CharField(max_length=10, choices=LLOJI_CHOICES, default='antaresia', verbose_name='Lloji')
+    qellimi = models.CharField(max_length=100, blank=True, verbose_name='Dedikimi / qëllimi (p.sh. Mirëmbajtje)')
     # Viti i listës: bosh = sipas datës së dorëzimit (i dorëzuar deri më 31.12 → ai vit; i padorëzuar → viti aktual).
     # Listat e vjetra të importuara e kanë vitin të shkruar siç ishte në letër.
     viti = models.PositiveSmallIntegerField(null=True, blank=True, verbose_name='Viti i listës (bosh = sipas dorëzimit)')
@@ -866,6 +870,12 @@ _LLOJI_I_BLLOKUT = {'PagesaAntaresia': 'antaresia', 'PagesaVarrezave': 'varrezat
 def _krijo_bllokun(sender, instance, created, **kwargs):
     lloji = _LLOJI_I_BLLOKUT.get(sender.__name__)
     if lloji and instance.blloku and not BllokuFaturave.objects.filter(lloji=lloji, blloku=instance.blloku).exists():
+        if lloji in ('fondi', 'varrezat'):   # bllok "Fond" i marrë pa vendosur → merr llojin nga pagesa e parë
+            i_pacaktuar = BllokuFaturave.objects.filter(lloji='fond', blloku=instance.blloku).first()
+            if i_pacaktuar is not None:
+                i_pacaktuar.lloji = lloji
+                i_pacaktuar.save(update_fields=['lloji'])
+                return
         BllokuFaturave.objects.create(lloji=lloji, blloku=instance.blloku, shenime='Krijuar vetë nga pagesa e parë')
 
 

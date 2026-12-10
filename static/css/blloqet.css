@@ -1,0 +1,139 @@
+/* Blloqet e Myftinisë — skedat, kartat e blloqeve, forma "Bllok i ri" (e menduar për telefon), lista si letra. */
+
+/* ── Skedat ─────────────────────────────────────────────────────────────── */
+.bl-skedat { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; margin: 0 0 18px; padding: 4px;
+  background: #fff; border: 1px solid var(--bi-ring, #e4e1da); border-radius: 14px; }
+.bl-skedat::-webkit-scrollbar { display: none; }
+.bl-skedat a { flex: 0 0 auto; padding: 9px 14px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 600;
+  color: var(--tekst-dytësor); white-space: nowrap; }
+.bl-skedat a:hover { background: #f4f3ef; color: var(--tekst-kryesor); }
+.bl-skedat a.aktiv { background: var(--gjelbër); color: #fff; }
+.bl-skedat a:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
+
+/* ── Etiketat e llojit dhe të gjendjes ─────────────────────────────────── */
+.bl-lloji { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px;
+  font-weight: 650; border: 1px solid transparent; white-space: nowrap; }
+.bl-lloji.antaresia { background: #e7f0fb; color: #1d5fa8; }
+.bl-lloji.fondi { background: #e6f4ea; color: #24663a; }
+.bl-lloji.varrezat { background: #f3ece4; color: #6b4423; }
+.bl-lloji.fond { background: #fff; color: #6e6e73; border: 1px dashed #b9b4aa; }
+.bl-gjendja { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--tekst-dytësor); white-space: nowrap; }
+.bl-gjendja::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.bl-gjendja.rezerve { color: #7c8594; }
+.bl-gjendja.perdorim { color: #2a78d6; }
+.bl-gjendja.mbushur { color: #138a5e; }
+.bl-gjendja.dorezuar { color: #6b4423; }
+
+/* ── "Në dorë": tri kolona sipas gjendjes ──────────────────────────────── */
+.bl-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px;
+  padding: 16px 18px; background: #fff; border: 1px solid var(--bi-ring, #e4e1da); border-radius: 16px; }
+.bl-hero-nr { font-size: 30px; font-weight: 800; line-height: 1; color: var(--tekst-kryesor); }
+.bl-hero-nr small { font-size: 14px; font-weight: 600; color: var(--tekst-dytësor); margin-left: 6px; }
+.bl-hero-permbledhje { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--tekst-dytësor); margin-top: 6px; }
+.bl-btn-madh { display: inline-flex; align-items: center; gap: 8px; padding: 13px 20px; border-radius: 12px; font-size: 16px;
+  font-weight: 700; background: var(--gjelbër); color: #fff !important; text-decoration: none; border: 0; cursor: pointer; }
+.bl-btn-madh:hover { background: var(--gjelbër-i-çelur); }
+.bl-kolonat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.bl-kolona { background: #faf9f6; border: 1px solid var(--bi-ring, #e4e1da); border-radius: 16px; padding: 12px; min-width: 0; }
+.bl-kolona > header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 2px 4px 10px; }
+.bl-kolona > header h5 { margin: 0; font-size: 15px; font-weight: 700; }
+.bl-kolona > header .bl-numri { font-size: 13px; font-weight: 700; color: #fff; border-radius: 999px; padding: 1px 9px; }
+.bl-kolona > p.ndihma { margin: -6px 4px 10px; }
+.bl-bosh { padding: 18px 10px; text-align: center; color: var(--tekst-dytësor); font-size: 13px; border: 1px dashed #d6d1c7; border-radius: 12px; }
+
+.bl-karta { display: block; background: #fff; border: 1px solid #e8e4dc; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px;
+  text-decoration: none; color: inherit; transition: box-shadow .15s, transform .15s; position: relative; }
+a.bl-karta:hover { box-shadow: 0 4px 16px rgba(0,0,0,.08); transform: translateY(-1px); }
+a.bl-karta:focus-visible { outline: 2px solid #2a78d6; outline-offset: 2px; }
+.bl-karta-koka { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bl-karta-nr { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .3px; color: var(--tekst-kryesor); }
+.bl-karta-nr small { font-size: 12px; font-weight: 600; color: var(--tekst-dytësor); letter-spacing: 0; }
+.bl-qellimi { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 600; color: var(--kafe); }
+.bl-karta-rresht { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; font-size: 13px; color: var(--tekst-dytësor); }
+.bl-karta-rresht strong { color: var(--tekst-kryesor); font-weight: 650; }
+.bl-shiriti { height: 6px; background: #efece6; border-radius: 999px; overflow: hidden; margin-top: 9px; }
+.bl-shiriti > span { display: block; height: 100%; border-radius: 999px; background: #2a78d6; }
+.bl-karta.mbushur .bl-shiriti > span { background: #1baf7a; }
+.bl-cta { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 7px 12px; border-radius: 9px;
+  background: #1baf7a; color: #fff; font-size: 13px; font-weight: 700; }
+
+.bl-dy { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 18px; }
+.bl-dy-forma { margin-top: 0; grid-template-columns: minmax(0, 640px) minmax(0, 1fr); }
+.bl-lista-e-thjeshte { list-style: none; margin: 0; padding: 0; }
+.bl-lista-e-thjeshte li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 2px;
+  border-bottom: 1px solid #f0ede7; font-size: 14px; }
+.bl-lista-e-thjeshte li:last-child { border-bottom: 0; }
+.bl-lista-e-thjeshte a { text-decoration: none; color: inherit; }
+
+/* ── Bllok i ri (për telefon) ──────────────────────────────────────────── */
+.bl-forma-e-re { max-width: 640px; }
+.bl-hapi { font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--tekst-dytësor); margin: 4px 0 8px; }
+.bl-pllakat { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 18px; }
+.bl-pllaka { position: relative; display: flex; flex-direction: column; gap: 3px; padding: 14px 14px 12px; border: 2px solid #e4e0d7;
+  border-radius: 14px; background: #fff; cursor: pointer; transition: border-color .15s, background .15s; min-height: 92px; }
+.bl-pllaka input { position: absolute; opacity: 0; pointer-events: none; }
+.bl-pllaka .ikona-e-madhe { font-size: 24px; line-height: 1; }
+.bl-pllaka strong { font-size: 15px; }
+.bl-pllaka small { font-size: 12px; color: var(--tekst-dytësor); line-height: 1.35; }
+.bl-pllaka:hover { border-color: #c9c2b5; }
+.bl-pllaka:has(input:checked) { border-color: var(--gjelbër); background: var(--gjelbër-shumë-i-çelur); box-shadow: 0 0 0 1px var(--gjelbër) inset; }
+.bl-pllaka:has(input:checked)::after { content: '✓'; position: absolute; top: 8px; right: 10px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--gjelbër); color: #fff; font-size: 13px; font-weight: 800; display: grid; place-items: center; }
+.bl-pllaka:has(input:focus-visible) { outline: 2px solid #2a78d6; outline-offset: 2px; }
+.bl-pllaka.e-rekomanduar { border-style: dashed; }
+.bl-input-madh { font-size: 26px !important; font-weight: 800; letter-spacing: 1px; padding: 12px 14px !important; text-align: center;
+  font-variant-numeric: tabular-nums; }
+.bl-sugjerimet { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.bl-sugjerimet button { border: 1px solid #e0dbd1; background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 13px; cursor: pointer; color: var(--tekst-kryesor); }
+.bl-sugjerimet button:hover { background: #f4f3ef; }
+.bl-butonat { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.bl-butonat .btn-kryesor, .bl-butonat .btn-dytësor { padding: 12px 18px; font-size: 15px; }
+
+/* ── Lista vjetore si letra ────────────────────────────────────────────── */
+.bl-letra { background: #fff; border: 1px solid #e4e0d7; border-radius: 6px; box-shadow: 0 6px 24px rgba(0,0,0,.06);
+  padding: 30px 30px 24px; max-width: 1040px; }
+.bl-letra h3 { text-align: center; font-size: 19px; font-weight: 800; margin: 0 0 4px; }
+.bl-letra .bl-periudha { text-align: center; font-size: 15px; font-weight: 650; color: #444; margin-bottom: 18px; }
+.bl-letra table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.bl-letra th, .bl-letra td { border: 1px solid #cfcac0; padding: 6px 8px; }
+.bl-letra thead th { background: #f1efea; font-size: 13px; font-weight: 700; text-align: center; }
+.bl-letra td.nr { text-align: center; color: var(--tekst-dytësor); width: 36px; }
+.bl-letra td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bl-letra td.antare { text-align: center; }
+.bl-letra tr.pa-dorezuar td { background: #fffaf0; }
+.bl-letra tr.totali td { font-weight: 800; background: #f6f4ef; }
+.bl-letra .bl-sqarim a { color: inherit; font-weight: 650; text-decoration: none; border-bottom: 1px dotted #999; }
+.bl-letra .bl-sqarim a:hover { color: #1d5fa8; border-color: #1d5fa8; }
+.bl-letra .bl-veprimet { white-space: nowrap; width: 1%; border: 0; background: transparent !important; }
+.bl-shenim-auto { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: 12px; background: #eef5fd;
+  color: #1d4f88; font-size: 13.5px; margin-bottom: 14px; max-width: 1040px; }
+
+/* ── Arkivi ────────────────────────────────────────────────────────────── */
+.bl-kerkimi { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; margin-bottom: 16px; padding: 14px 16px;
+  background: #fff; border: 1px solid var(--bi-ring, #e4e1da); border-radius: 14px; position: sticky; top: 0; z-index: 5; }
+.bl-kerkimi input[type=search] { min-width: 220px; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid #d6d1c7; }
+.bl-viti-koka { display: flex; align-items: baseline; gap: 12px; margin: 22px 0 10px; }
+.bl-viti-koka h4 { margin: 0; font-size: 20px; font-weight: 800; }
+.bl-viti-koka span { font-size: 13px; color: var(--tekst-dytësor); }
+.bl-rrjeta { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.bl-rrjeta .bl-karta { margin: 0; display: flex; flex-direction: column; }
+.bl-karta-fundi { display: flex; gap: 8px; margin-top: auto; padding-top: 10px; }
+.bl-karta-fundi a { flex: 1; text-align: center; padding: 7px 8px; border-radius: 9px; font-size: 13px; font-weight: 650; text-decoration: none;
+  border: 1px solid #e0dbd1; color: var(--tekst-kryesor); background: #fff; }
+.bl-karta-fundi a.kryesore { background: var(--gjelbër); border-color: var(--gjelbër); color: #fff; }
+.bl-karta-fundi a:hover { filter: brightness(.96); }
+.bl-asnje { display: none; padding: 30px; text-align: center; color: var(--tekst-dytësor); }
+
+@media (max-width: 1000px) { .bl-kolonat, .bl-dy, .bl-dy-forma { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) {
+  .bl-letra { padding: 16px 10px; }
+  .bl-letra table { font-size: 12.5px; }
+  .bl-hero { padding: 14px; }
+  .bl-btn-madh { width: 100%; justify-content: center; }
+  .bl-kerkimi input[type=search] { min-width: 0; width: 100%; }
+  .bl-butonat .btn-kryesor, .bl-butonat .btn-dytësor { flex: 1 1 100%; text-align: center; }
+}
+@media print {
+  .bl-skedat, .bl-shenim-auto, .bl-veprimet, .bl-kerkimi { display: none !important; }
+  .bl-letra { box-shadow: none; border: 0; padding: 0; }
+}

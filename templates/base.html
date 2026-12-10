@@ -94,7 +94,11 @@
     <div class="nav-grupi" data-grupi="blloqet">
       <button type="button" class="nav-section-label">📦 Blloqet e Myftinisë</button>
       <div class="nav-lidhjet">
-        <a href="{% url 'blloqet' %}" class="{% if faqja_aktive == 'blloqet' %}aktive{% endif %}"><span class="ikona">📦</span> Blloqet &amp; dorëzimi</a>
+        <a href="{% url 'blloqet' %}" class="{% if faqja_aktive == 'blloqet_dore' %}aktive{% endif %}"><span class="ikona">📦</span> Blloqet në dorë</a>
+        {% if not request.user.profili.vetem_shikim %}<a href="{% url 'blloqet_i_ri' %}" class="{% if faqja_aktive == 'blloqet_i_ri' %}aktive{% endif %}"><span class="ikona">➕</span> Shëno bllok të ri</a>{% endif %}
+        <a href="{% url 'blloqet_lista' %}" class="{% if faqja_aktive == 'blloqet_lista' %}aktive{% endif %}"><span class="ikona">📄</span> Lista vjetore</a>
+        <a href="{% url 'blloqet_arkivi' %}" class="{% if faqja_aktive == 'blloqet_arkivi' %}aktive{% endif %}"><span class="ikona">🗂️</span> Arkivi &amp; pagesat</a>
+        <a href="{% url 'blloqet_statistika' %}" class="{% if faqja_aktive == 'blloqet_statistika' %}aktive{% endif %}"><span class="ikona">📈</span> Statistikat e blloqeve</a>
         <a href="{% url 'fletorja_bllokut' %}" class="{% if faqja_aktive == 'blloku' %}aktive{% endif %}"><span class="ikona">🧾</span> Fletorja e bllokut</a>
       </div>
     </div>

@@ -176,6 +176,14 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   year vs year), yearly coverage table, PDF (+ payments of each block) / Excel. The Excel with the 2025/2026 lists lives
   outside the repo (user's Desktop folder `xhamiapirok`). Coverage stats rule: a house that paid a later year counts as
   paid for all earlier years (`analiza.antaresia` mbulimi).
+- **Block pages** (one view `blloqet_faqja(pamja=…)`, templates `dashboard/blloqet/<pamja>.html` extending `baza.html` with
+  tabs, CSS `static/css/blloqet.css`): `blloqet/` Në dorë (mbushur / perdorim / rezerve columns) · `blloqet/i-ri/` new block,
+  phone-first (type tiles, big nr input, dedikimi `qellimi` chips, "Ruaj dhe shëno edhe një") · `blloqet/lista/` yearly list
+  like the paper (+ Muftiate overview) · `blloqet/arkivi/` every block as a card with client-side search/filters → block page
+  with its payments · `blloqet/statistika/` · `blloqet/plotesimi/` paper figures + Excel import. POSTs/exports work on any
+  of them. Monitorues: dore, lista, arkivi, statistika only. Block type **'fond'** = fund block taken without knowing its
+  use: suggested to both fund and cemetery payment forms (`blloku_i_radhes`), becomes 'fondi' or 'varrezat' with its first
+  payment (`models._krijo_bllokun`); fund/cemetery/fond share one number series (duplicate check in `BllokMarrjaForm`).
 - **Block life cycle** (`blloqet.gjendja`): taken → "rezerve" (registered with lloji, nr, first/last invoice nr, date
   taken) → "perdorim" (has app payments) → "mbushur" (all numbers in range used/spoiled, or closed by hand) → "dorezuar"
   (date handed in + den from exchanging the € + total den handed in + 5% returned, page `blloqet/<pk>/`). A block is

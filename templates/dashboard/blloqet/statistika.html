@@ -1,0 +1,93 @@
+{% extends 'dashboard/blloqet/baza.html' %}
+{% load static shumat %}
+{% block titulli_faqes %}Statistikat e blloqeve {{ viti }}{% endblock %}
+{% block nentitulli %}Sa u mblodh në çdo bllok, sa shpejt mbushen, vit për vit{% if lloji == 'antaresia' %}, dhe sa shtëpi e kanë paguar çdo vit{% endif %}.{% endblock %}
+{% block faqja %}
+<div class="bi-filtrat" style="margin-bottom:14px;">
+  <div class="bi-slicer"><div class="bi-slicer-t">Blloqet e</div>
+    <div class="bi-chips">{% for k, e in llojet %}<a class="bi-chip{% if k == lloji %} aktiv{% endif %}" href="?lloji={{ k }}&viti={{ viti }}" style="text-decoration:none;">{{ e }}</a>{% endfor %}</div></div>
+  <div class="bi-slicer"><div class="bi-slicer-t">Viti</div>
+    <div class="bi-chips">{% for v in vitet %}<a class="bi-chip{% if v == viti %} aktiv{% endif %}" href="?lloji={{ lloji }}&viti={{ v }}" style="text-decoration:none;">{{ v }}</a>{% endfor %}</div></div>
+</div>
+  <div class="bi-kpi-rreshti" style="margin-top:12px;">
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Gjithsej {{ viti }}</div><div class="bi-kpi-vlera">{{ s.totali|euro }}</div>
+      <div class="bi-kpi-nen">{{ s.den|shuma:"MKD"|default:"0 den" }} · {{ s.eur|shuma:"EUR"|default:"0 €" }}</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">{% if lloji == 'antaresia' %}Antarë{% else %}Pagesa{% endif %}</div><div class="bi-kpi-vlera">{{ s.antare }}</div>
+      <div class="bi-kpi-nen">mesatarisht {{ s.mesatarja|euro }} për antar</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Blloqe</div><div class="bi-kpi-vlera">{{ s.dorezuar }} <small>/ {{ s.blloqe }} të dorëzuara</small></div>
+      <div class="bi-kpi-nen">mesatarisht {{ s.mesatarja_bllok|euro }} për bllok{% if s.dite_mesatare is not None %} · një bllok mbushet e dorëzohet për ~{{ s.dite_mesatare }} ditë{% endif %}</div></div>
+    <div class="bi-kpi"><div class="bi-kpi-etiketa">Para aplikacionit / në aplikacion</div>
+      <div class="bi-kpi-vlera" style="font-size:22px;">{{ s.para_totali|euro }} <small>/ {{ s.app_totali|euro }}</small></div>
+      <div class="bi-kpi-nen">{{ s.app_nr }} pagesa të regjistruara në aplikacion me këto blloqe</div></div>
+  </div>
+
+  <div class="bi-rrjeta bi-r-3-2">
+    <section class="bi-karta">
+      <header><div><h5>📦 Sa u mblodh në çdo bllok</h5><span class="bi-shenim">totali € sipas listës · pjesa e errët: e regjistruar në aplikacion</span></div></header>
+      <div class="bi-grafik" style="height:260px;"><canvas id="gBlloqet" role="img" aria-label="Totali i çdo blloku"></canvas></div>
+    </section>
+    <section class="bi-karta">
+      <header><div><h5>📈 Vit për vit</h5><span class="bi-shenim">totali i listave të dorëzuara</span></div></header>
+      <div class="bi-grafik" style="height:120px;"><canvas id="gVitet" role="img" aria-label="Totali vit për vit"></canvas></div>
+      <div id="biVitetTabela" style="margin-top:10px;"></div>
+    </section>
+  </div>
+
+{% if mbulimi %}
+  <section class="bi-karta">
+    <header><div><h5>🏠 Statistika vjetore e antarësisë — sa shtëpi e kanë paguar çdo vit</h5>
+      <span class="bi-shenim">Kush ka paguar një vit (p.sh. 2026) llogaritet se i ka paguar edhe vitet para tij · pa shtëpitë gratis</span></div></header>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami">
+        <thead><tr><th>Viti</th><th class="djathtas">Me detyrim</th><th class="djathtas">Kanë paguar</th><th class="djathtas">Pa paguar</th><th style="width:40%;">Përqindja</th></tr></thead>
+        <tbody>{% for m in mbulimi %}<tr><td><strong>{{ m.viti }}</strong></td><td class="djathtas">{{ m.paguar|add:m.papaguar }}</td>
+          <td class="djathtas">{{ m.paguar }}</td><td class="djathtas">{{ m.papaguar }}</td>
+          <td><div class="bi-rr" style="grid-template-columns:1fr auto; padding:0;"><div class="bi-rr-sh"><div class="bi-rr-b" style="width:{{ m.perqindja|stringformat:'s' }}%; background:#2a78d6;"></div></div>
+            <div class="bi-rr-v">{{ m.perqindja }}%</div></div></td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </section>
+
+{% endif %}
+{{ grafiket|json_script:"te-dhenat-bi" }}
+{% endblock %}
+
+{% block skripte %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/bi.js' %}"></script>
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('te-dhenat-bi').textContent);
+  const { P, eur, eurK, nr } = BI;
+  BI.konfiguroChartJs();
+  if (D.blloqet.length) {
+    BI.grafik('gBlloqet', {
+      type: 'bar',
+      data: { labels: D.blloqet.map(b => b.blloku), datasets: [
+        { label: '💻 Në aplikacion', data: D.blloqet.map(b => Math.min(b.app, b.totali)), backgroundColor: P.s[0], borderRadius: 0, stack: 's', maxBarThickness: 34 },
+        { label: '📄 Para aplikacionit / sipas listës', data: D.blloqet.map(b => Math.max(0, b.totali - b.app)), backgroundColor: '#86b6ef',
+          borderRadius: 4, borderSkipped: 'start', stack: 's', maxBarThickness: 34 },
+      ] },
+      options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { position: 'top', align: 'start' }, tooltip: { callbacks: {
+          title: c => `Blloku ${D.blloqet[c[0].dataIndex].blloku}`,
+          label: c => ` ${eur(c.raw)}  ${c.dataset.label}`,
+          footer: c => { const b = D.blloqet[c[0].dataIndex]; return `Gjithsej ${eur(b.totali)} · ${nr(b.antare)} antarë` + (b.dorezuar ? ` · dorëzuar ${b.dorezuar}` : ' · pa dorëzuar'); } } } },
+        scales: { x: { stacked: true, grid: { display: false }, border: { color: P.axis } },
+                  y: { stacked: true, beginAtZero: true, grid: { color: P.grid }, border: { display: false }, ticks: { maxTicksLimit: 5, callback: eurK } } } },
+    });
+  }
+  if (D.krahasimi.length) {
+    BI.grafik('gVitet', {
+      type: 'bar',
+      data: { labels: D.krahasimi.map(k => k.viti), datasets: [{ data: D.krahasimi.map(k => k.totali), borderRadius: 4, borderSkipped: 'start',
+        maxBarThickness: 46, backgroundColor: D.krahasimi.map(k => (k.viti === D.viti ? P.s[0] : P.prev)), etiketat: 'te_gjitha' }] },
+      options: { indexAxis: 'x', responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18 } },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + eur(c.raw) } } }, scales: BI.boshtet(eurK) },
+    });
+    BI.renditja(document.getElementById('biVitetTabela'), D.krahasimi.slice().reverse().map(k => ({
+      emri: `${k.viti} · ${nr(k.antare)} antarë`, nen: `${eur(k.mesatarja)} për antar`, vlera: k.totali, ngjyra: k.viti === D.viti ? P.s[0] : P.prev })));
+  }
+})();
+</script>
+{% endblock %}

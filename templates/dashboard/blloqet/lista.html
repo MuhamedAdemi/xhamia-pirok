@@ -1,0 +1,112 @@
+{% extends 'dashboard/blloqet/baza.html' %}
+{% load shumat widget_tweaks %}
+{% block titulli_faqes %}Lista {{ viti }} — {{ emri_llojit }}{% endblock %}
+{% block nentitulli %}Lista e blloqeve të vitit, si ajo që i dorëzohet Myftinisë. Plotësohet vetë: çdo bllok i dorëzuar hyn në listën e vitit kur u dorëzua.{% endblock %}
+{% block veprimet %}
+<a href="?lloji={{ lloji }}&viti={{ viti }}&eksporto=pdf" class="btn-kryesor">🖨️ Lista {{ viti }} (PDF)</a>
+<a href="?lloji={{ lloji }}&viti={{ viti }}&eksporto=pdf&me_pagesat=1" class="btn-dytësor" title="Lista + pagesat e çdo blloku (kush dhe sa)">📄 PDF + pagesat</a>
+<a href="?lloji={{ lloji }}&viti={{ viti }}&eksporto=excel" class="btn-dytësor">📊 Excel</a>
+{% endblock %}
+
+{% block faqja %}
+<div class="bi-filtrat" style="margin-bottom:14px;">
+  <div class="bi-slicer"><div class="bi-slicer-t">Blloqet e</div>
+    <div class="bi-chips">{% for k, e in llojet %}<a class="bi-chip{% if k == lloji %} aktiv{% endif %}" href="?lloji={{ k }}&viti={{ viti }}" style="text-decoration:none;">{{ e }}</a>{% endfor %}</div></div>
+  <div class="bi-slicer"><div class="bi-slicer-t">Viti</div>
+    <div class="bi-chips">{% for v in vitet %}<a class="bi-chip{% if v == viti %} aktiv{% endif %}" href="?lloji={{ lloji }}&viti={{ v }}" style="text-decoration:none;">{{ v }}</a>{% endfor %}</div></div>
+</div>
+
+{% if lloji != 'antaresia' %}
+<div class="bl-shenim-auto"><span>🔒</span><span>Blloqet e {{ emri_llojit|lower }} i dorëzohen Myftinisë, por <strong>nuk raportohen</strong>: paratë mbeten në xhami. Kjo listë është evidencë e brendshme për Këshillin e xhamisë.</span></div>
+{% endif %}
+
+<div class="bl-letra">
+  <h3>{{ titulli_listes }}</h3>
+  <div class="bl-periudha">Periudha 01/01/{{ viti }} deri 31/12/{{ viti }}</div>
+  <div style="overflow-x:auto;">
+  <table>
+    <thead><tr><th>Nr</th><th>Sqarim</th><th>antar</th><th>Shuma den</th><th>Shuma Euro</th><th>Totali</th>{% if mund %}<th class="bl-veprimet"></th>{% endif %}</tr></thead>
+    <tbody>
+      {% for r in lista %}
+      <tr{% if not r.b.data_dorezimit %} class="pa-dorezuar"{% endif %}>
+        <td class="nr">{{ r.nr }}</td>
+        <td class="bl-sqarim"><a href="{% url 'blloku_detaje' r.b.pk %}" title="Hap bllokun: pagesat, totalet, dorëzimi">Blloku Nr. {{ r.b.blloku }}</a>
+          data {{ r.b.data_marrjes|date:"d.m.Y"|default:"__.__.____" }}
+          ({% if r.b.data_dorezimit %}{{ r.b.data_dorezimit|date:"d.m.y" }}{% else %}__.__.{{ viti|stringformat:"s"|slice:"2:" }}{% endif %})
+          {% if r.b.qellimi %}<small class="tekst-dytësor">· {{ r.b.qellimi }}</small>{% endif %}
+          {% if not r.b.data_dorezimit %}<span class="bl-gjendja {{ r.g.statusi }}" style="margin-left:4px;">{% if r.g.statusi == 'mbushur' %}për dorëzim{% elif r.g.statusi == 'perdorim' %}në përdorim{% else %}pa dorëzuar{% endif %}</span>{% endif %}
+          {% if r.prishura %}<span class="badge-gri" title="fatura të prishura">❌ {{ r.prishura }}</span>{% endif %}</td>
+        <td class="antare">{{ r.antare|default:"" }}</td>
+        <td class="num">{{ r.den|shuma:"MKD" }}</td>
+        <td class="num">{{ r.eur|shuma:"EUR" }}</td>
+        <td class="num"><strong>{{ r.totali|shuma:"EUR" }}</strong></td>
+        {% if mund %}<td class="bl-veprimet"><a class="btn-ikon" href="{{ url_faqes.plotesimi }}?lloji={{ lloji }}&viti={{ viti }}&ndrysho={{ r.b.pk }}#forma" title="Ndrysho shifrat e listës">✏️</a></td>{% endif %}
+      </tr>
+      {% empty %}
+      <tr><td colspan="7" style="text-align:center; padding:30px; color:var(--tekst-dytësor);">Asnjë bllok në listën e {{ viti }}. Blloqet hyjnë këtu kur fillojnë të përdoren dhe kur dorëzohen.</td></tr>
+      {% endfor %}
+      {% if lista %}
+      <tr class="totali"><td></td><td>{{ etiketa_totalit }}</td><td class="antare">{{ s.antare }}</td>
+        <td class="num">{{ s.den|shuma:"MKD" }}</td><td class="num">{{ s.eur|shuma:"EUR" }}</td><td></td>{% if mund %}<td class="bl-veprimet"></td>{% endif %}</tr>
+      <tr class="totali"><td></td><td colspan="4">Gjithsejt</td><td class="num">{{ s.totali|shuma:"EUR" }}</td>{% if mund %}<td class="bl-veprimet"></td>{% endif %}</tr>
+      {% endif %}
+    </tbody>
+  </table>
+  </div>
+  <p class="ndihma" style="margin-top:10px;">{{ s.dorezuar }} nga {{ s.blloqe }} blloqe të dorëzuara · mesatarisht {{ s.mesatarja|euro }} për {% if lloji == 'antaresia' %}antar{% else %}pagesë{% endif %}{% if s.dite_mesatare is not None %} · një bllok mbushet dhe dorëzohet për ~{{ s.dite_mesatare }} ditë{% endif %}
+    {% if s.para_totali %} · 📄 para aplikacionit {{ s.para_totali|euro }} · 💻 në aplikacion {{ s.app_totali|euro }}{% endif %}</p>
+  {% if pa_regjister and mund %}
+  <p class="ndihma">💻 Blloqe me pagesa në aplikacion që s'janë ende në asnjë listë:
+    {% for b in pa_regjister %}<a href="{{ url_faqes.plotesimi }}?lloji={{ lloji }}&viti={{ viti }}&shto={{ b.blloku }}#forma" class="badge-kafe" style="margin-right:4px;">➕ {{ b.blloku }} ({{ b.nr }} pagesa · {{ b.totali|euro }})</a>{% endfor %}</p>
+  {% endif %}
+</div>
+<div style="height:18px;"></div>
+  {% if lloji == 'antaresia' %}
+  <section class="bi-karta" id="llogaria">
+    <header><div><h5>🏛️ Pasqyra e vitit {{ viti }} me Myftininë</h5>
+      <span class="bi-shenim">Çka mblodhëm dhe dorëzuam · çka na u kthye (5%) · rrogat dhe kontributet e hoxhallarëve sipas dokumentit vjetor të Myftinisë</span></div>
+      {% if llogaria.dokumenti %}<a class="btn-dytësor btn-sm" href="{% url 'dokumenti_myftinise' llogaria.pk %}" target="_blank">📎 Dokumenti i Myftinisë</a>{% endif %}</header>
+    <div style="overflow-x:auto;">
+      <table class="tabela-xhami tabela-regjistri fondi-bilanci" style="max-width:820px;">
+        <tbody>
+          <tr><td>📒 Mbledhur gjithsej (sipas listave të blloqeve)</td><td class="djathtas">{{ s.den|shuma:"MKD"|default:"–" }}{% if s.eur %} + {{ s.eur|shuma:"EUR" }}{% endif %}</td><td class="djathtas"><strong>{{ s.totali|shuma:"EUR"|default:"–" }}</strong></td></tr>
+          <tr><td>📤 Dorëzuar në Myftini (den, pas këmbimit të eurove)</td><td class="djathtas">{{ s.dorezuar_den|shuma:"MKD"|default:"–" }}</td><td class="djathtas tekst-dytësor">{% if s.kembimi_den %}nga këmbimi {{ s.kembimi_den|shuma:"MKD" }}{% endif %}</td></tr>
+          <tr><td>↩️ Na u kthye (5%)</td><td class="djathtas">{{ s.kthyer_den|shuma:"MKD"|default:"–" }}</td><td></td></tr>
+          <tr class="rresht-total total-bllok"><td colspan="3">🏛️ Sipas dokumentit vjetor të Myftinisë{% if llogaria.data_dokumentit %} ({{ llogaria.data_dokumentit|date:"d.m.Y" }}){% endif %}{% if llogaria.pershkrimi %} — {{ llogaria.pershkrimi }}{% endif %}</td></tr>
+          {% if llogaria %}
+          <tr><td>👳 Rrogat e hoxhallarëve</td><td class="djathtas">{{ llogaria.rrogat_den|shuma:"MKD"|default:"–" }}</td><td></td></tr>
+          <tr><td>🧾 Kontributet / sigurimet</td><td class="djathtas">{{ llogaria.kontributet_den|shuma:"MKD"|default:"–" }}</td><td></td></tr>
+          {% if llogaria.tjera_den %}<tr><td>➕ Të tjera</td><td class="djathtas">{{ llogaria.tjera_den|shuma:"MKD" }}</td><td></td></tr>{% endif %}
+          <tr class="rresht-total total-gjithsej"><td>Gjithsej rroga + kontribute</td><td class="djathtas">{{ llogaria.gjithsej_den|shuma:"MKD" }}</td>
+            <td class="djathtas">{% if pjesa_e_rrogave is not None %}{{ pjesa_e_rrogave }}% e shumës së dorëzuar{% endif %}</td></tr>
+          {% if llogaria.shenime %}<tr><td colspan="3" class="tekst-dytësor">ℹ️ {{ llogaria.shenime }}</td></tr>{% endif %}
+          {% else %}
+          <tr><td colspan="3" class="tekst-dytësor" style="padding:14px;">Dokumenti i Myftinisë për {{ viti }} ende s'është shënuar{% if form_llogaria %} — shënojeni më poshtë kur ta merrni (një herë në vit){% endif %}.</td></tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+    {% if s.blloqe and not s.dorezuar_den %}<p class="ndihma">Shuma e dorëzuar në den del kur te çdo bllok i dorëzuar shënohet "Gjithsej u dorëzuan" (faqja e bllokut).</p>{% endif %}
+    {% if form_llogaria %}
+    <details style="margin-top:10px;" {% if not llogaria %}open{% endif %}>
+      <summary style="cursor:pointer; font-weight:650;">{% if llogaria %}✏️ Ndrysho llogarinë e {{ viti }}{% else %}➕ Shëno dokumentin vjetor të Myftinisë{% endif %}</summary>
+      <form method="post" enctype="multipart/form-data" style="margin-top:12px;">
+        {% csrf_token %}<input type="hidden" name="veprimi" value="llogaria">
+        <div class="grid-4">
+          <div class="forma-grup"><label>Viti</label>{% render_field form_llogaria.viti %}</div>
+          <div class="forma-grup"><label>Data e dokumentit</label>{% render_field form_llogaria.data_dokumentit %}</div>
+          <div class="forma-grup"><label>Rrogat e hoxhallarëve (den)</label>{% render_field form_llogaria.rrogat_den %}</div>
+          <div class="forma-grup"><label>Kontributet / sigurimet (den)</label>{% render_field form_llogaria.kontributet_den %}</div>
+          <div class="forma-grup"><label>Të tjera (den, opsionale)</label>{% render_field form_llogaria.tjera_den %}</div>
+          <div class="forma-grup" style="grid-column:span 2;"><label>Për kë / përshkrimi</label>{% render_field form_llogaria.pershkrimi placeholder="p.sh. Imami dhe mualimi, janar–dhjetor" %}</div>
+          <div class="forma-grup"><label>Dokumenti (PDF ≤ 3 MB / foto)</label>{% render_field form_llogaria.dokumenti accept="application/pdf,image/*" %}</div>
+        </div>
+        <div class="forma-grup"><label>Shënime</label>{% render_field form_llogaria.shenime %}</div>
+        <button type="submit" class="btn-kryesor">💾 Ruaj llogarinë</button>
+      </form>
+    </details>
+    {% endif %}
+  </section>
+  {% endif %}
+
+{% endblock %}

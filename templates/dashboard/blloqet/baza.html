@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block titulli %}{% block titulli_faqes %}Blloqet{% endblock %} — Xhamia Pirok{% endblock %}
+{% block stile %}<link rel="stylesheet" href="{% static 'css/bi.css' %}"><link rel="stylesheet" href="{% static 'css/blloqet.css' %}">{% endblock %}
+
+{% block kontent %}
+<div class="page-header">
+  <div>
+    <h2>📦 Blloqet e Myftinisë</h2>
+    <p>{% block nentitulli %}{% endblock %}</p>
+  </div>
+  <div class="flex gap-3" style="flex-wrap:wrap;">{% block veprimet %}{% endblock %}</div>
+</div>
+
+<nav class="bl-skedat" aria-label="Faqet e blloqeve">
+  {% for url, p, titulli in skedat %}<a href="{{ url }}{% if p == 'lista' or p == 'statistika' %}?lloji={{ lloji }}&viti={{ viti }}{% endif %}"
+     class="{% if p == pamja %}aktiv{% endif %}"{% if p == pamja %} aria-current="page"{% endif %}>{{ titulli }}</a>{% endfor %}
+</nav>
+
+<div class="bi-faqja">
+{% block faqja %}{% endblock %}
+</div>
+{% endblock %}

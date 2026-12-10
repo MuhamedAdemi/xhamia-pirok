@@ -16,12 +16,33 @@ from .models import BllokuFaturave, FaturaEPrishur, formato_shumen
 from .raporti import LLOJET, Totali
 
 ZERO = Decimal('0')
+# Llojet që kanë listë vjetore (blloqet 'fond' pa vendosur s'kanë pagesa — dalin vetëm te "Në dorë")
+LLOJET_E_LISTES = [('antaresia', 'Antarësia'), ('fondi', 'Fondi i xhamisë'), ('varrezat', 'Fondi i varrezave')]
+EMRI_I_LLOJIT = {'antaresia': 'Antarësi', 'fondi': 'Fond i xhamisë', 'varrezat': 'Fond i varrezave',
+                 'fond': 'Fond — vendoset vetë'}
+
+
+def titulli_i_listes(lloji, viti):
+    """Titulli i listës vjetore — antarësia si letra e Myftinisë; fondi / varrezat evidencë e brendshme."""
+    if lloji == 'fondi':
+        return f'Blloqet e Fondit të Xhamisë Pirok (evidencë e brendshme) e vitit {viti}'
+    if lloji == 'varrezat':
+        return f'Blloqet e Fondit të Varrezave Xhamia Pirok (evidencë e brendshme) e vitit {viti}'
+    return f'Raporti i Fondit të Antarësisë Xhamia Pirok (HYRJET) e vitit {viti}'
+
+
+def etiketa_e_totalit(lloji, viti):
+    return f'Totali antarësi për {viti}' if lloji == 'antaresia' else f'Totali pagesa për {viti}'
+
+
 KOKA_EXCEL = ['Viti', 'Nr', 'Blloku', 'Data e marrjes', 'Data e dorëzimit', 'Antarë', 'Shuma den', 'Shuma €', 'Totali €', 'Shënime']
 
 
 def _app_sipas_bllokut(lloji):
     """{blloku: Totali} i pagesave të regjistruara në aplikacion (me numrat dhe datat e faturave)."""
     totalet = defaultdict(Totali)
+    if lloji not in LLOJET:   # 'fond' i pavendosur: ende pa pagesa
+        return totalet
     for p in LLOJET[lloji][1].objects.exclude(blloku=''):
         t = totalet[p.blloku]
         t.shto(p)
@@ -90,17 +111,21 @@ def regjistri(lloji=None):
     app = {l: _app_sipas_bllokut(l) for l in ('antaresia', 'varrezat', 'fondi')}
     grupet = {k: [] for k in ('rezerve', 'perdorim', 'mbushur')}
     for b in BllokuFaturave.objects.filter(**filtri).order_by('data_marrjes', 'pk'):
-        if b.ka_liste and not app[b.lloji].get(b.blloku):
+        a = app.get(b.lloji, {}).get(b.blloku)
+        if b.ka_liste and not a:
             continue   # bllok i vjetër nga lista në letër (pa pagesa në aplikacion) — s'është në rezervë
-        g = gjendja(b, app[b.lloji].get(b.blloku) or Totali())
+        g = gjendja(b, a or Totali())
         grupet[g['statusi']].append({'b': b, 'g': g})
     return grupet
 
 
 def blloku_i_radhes(lloji, blloku_aktual=None):
-    """Kur blloku aktual mbushet: blloku tjetër në rezervë i atij lloji (më i hershmi i marrë) dhe nr i parë."""
-    for b in BllokuFaturave.objects.filter(lloji=lloji, data_dorezimit__isnull=True, mbyllur_me__isnull=True).exclude(
-            blloku=blloku_aktual or '').order_by('data_marrjes', 'pk'):
+    """Kur blloku aktual mbushet: blloku tjetër në rezervë i atij lloji (më i hershmi i marrë) dhe nr i parë.
+    Për fondin / varrezat vlejnë edhe blloqet "Fond (vendoset vetë)" — pas llojit të saktë."""
+    llojet = [lloji, 'fond'] if lloji in ('fondi', 'varrezat') else [lloji]
+    kandidatet = BllokuFaturave.objects.filter(lloji__in=llojet, data_dorezimit__isnull=True, mbyllur_me__isnull=True).exclude(
+        blloku=blloku_aktual or '')
+    for b in sorted(kandidatet, key=lambda b: (b.lloji != lloji, b.data_marrjes or date.max, b.pk)):
         g = gjendja(b)
         if g['statusi'] in ('rezerve', 'perdorim') and not b.ka_liste:
             return b, g['i_radhes'] or b.nr_nga
@@ -174,6 +199,31 @@ def krahasimi_i_viteve(lloji='antaresia'):
         s = statistika(rreshtat(v, lloji)[0])
         dalje.append({'viti': v, 'totali': float(s['totali']), 'antare': s['antare'], 'blloqe': s['blloqe'],
                       'mesatarja': float(s['mesatarja']), 'den': float(s['den']), 'eur': float(s['eur'])})
+    return dalje
+
+
+def arkivi():
+    """Të gjitha blloqet (çdo lloj, çdo vit) me gjendjen, pagesat dhe totalin — për kërkim të shpejtë.
+    Totali: sipas listës kur ka, përndryshe nga aplikacioni."""
+    app = {l: _app_sipas_bllokut(l) for l, _ in LLOJET_E_LISTES}
+    prishura = defaultdict(set)
+    for l, bl, nr in FaturaEPrishur.objects.values_list('lloji', 'blloku', 'nr_fatures'):
+        if str(nr).isdigit():
+            prishura[(l, bl)].add(int(nr))
+    dalje = []
+    for b in BllokuFaturave.objects.all():
+        a = app.get(b.lloji, {}).get(b.blloku) or Totali()
+        g = gjendja(b, a, prishura.get((b.lloji, b.blloku), set()))
+        dalje.append({
+            'b': b, 'g': g, 'viti': b.viti_i_listes, 'lloji_emri': EMRI_I_LLOJIT.get(b.lloji, b.lloji),
+            'antare': (b.antare or 0) if b.ka_liste else g['pagesa'],
+            'totali': b.totali_eur if b.ka_liste and b.totali_eur is not None else g['totali'],
+            'den': b.shuma_den if b.ka_liste and b.shuma_den is not None else g['den'],
+            'eur': b.shuma_eur if b.ka_liste and b.shuma_eur is not None else g['eur'],
+            'vetem_liste': b.ka_liste and not g['pagesa'],
+        })
+    dalje.sort(key=lambda r: (-r['viti'], r['b'].data_dorezimit is not None,
+                              -(r['b'].data_dorezimit or r['b'].data_marrjes or date.min).toordinal(), -r['b'].pk))
     return dalje
 
 
@@ -299,7 +349,7 @@ def excel(viti, lloji='antaresia'):
     wb = Workbook()
     ws = wb.active
     ws.title = f'Blloqet {viti}'
-    ws.append([f'Raporti i Fondit të Antarësisë — Xhamia Pirok (HYRJET) e vitit {viti}'])
+    ws.append([titulli_i_listes(lloji, viti)])
     ws['A1'].font = Font(bold=True, size=13)
     ws.append([f'Periudha 01.01.{viti} deri 31.12.{viti}'])
     ws.append([])
@@ -312,7 +362,7 @@ def excel(viti, lloji='antaresia'):
         ws.append([r['nr'], sqarimi(r['b']), r['antare'] or None, float(r['den']) or None, float(r['eur']) or None,
                    float(r['totali']) or None, r['app_nr'] or None, float(r['app_totali']) or None,
                    float(r['para_totali']) or None, r['dite'], r['b'].shenime])
-    ws.append(['', f'Totali antarësi për {viti}', s['antare'], float(s['den']), float(s['eur']), float(s['totali']),
+    ws.append(['', etiketa_e_totalit(lloji, viti), s['antare'], float(s['den']), float(s['eur']), float(s['totali']),
                s['app_nr'], float(s['app_totali']), float(s['para_totali'])])
     for c in ws[ws.max_row]:
         c.font = Font(bold=True)
@@ -343,7 +393,7 @@ def pdf(viti, lloji='antaresia', me_pagesat=False):
     te_dhenat = [['Nr', 'Sqarim', 'antar', 'Shuma den', 'Shuma Euro', 'Totali']]
     for r in lista:
         te_dhenat.append([r['nr'], sqarimi(r['b']), r['antare'] or '', _n(r['den'], 'MKD'), _n(r['eur'], 'EUR'), _n(r['totali'], 'EUR')])
-    te_dhenat.append(['', f'Totali antarësi për {viti}', s['antare'], _n(s['den'], 'MKD'), _n(s['eur'], 'EUR'), ''])
+    te_dhenat.append(['', etiketa_e_totalit(lloji, viti), s['antare'], _n(s['den'], 'MKD'), _n(s['eur'], 'EUR'), ''])
     te_dhenat.append(['', 'Gjithsejt', '', '', '', _n(s['totali'], 'EUR')])
     tabela = LongTable(te_dhenat, colWidths=[1.0 * cm, 7.6 * cm, 1.4 * cm, 2.9 * cm, 2.5 * cm, 2.8 * cm], repeatRows=1)
     tabela.setStyle(TableStyle([
@@ -354,7 +404,7 @@ def pdf(viti, lloji='antaresia', me_pagesat=False):
         ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#555555')),
         ('TOPPADDING', (0, 0), (-1, -1), 3), ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
     ]))
-    pjeset = [Paragraph(f'Raporti i Fondit të Antarësisë Xhamia Pirok (HYRJET) e vitit {viti}', titulli), Spacer(1, 4),
+    pjeset = [Paragraph(titulli_i_listes(lloji, viti), titulli), Spacer(1, 4),
               Paragraph(f'Periudha 01/01/{viti} deri 31/12/{viti}', nen), Spacer(1, 12), tabela]
     if lloji == 'antaresia':   # pasqyra me Myftininë: dorëzuar, 5%, rrogat dhe kontributet (dokumenti vjetor)
         from .models import LlogariaMyftinise
