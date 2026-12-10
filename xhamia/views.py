@@ -868,6 +868,10 @@ def letrat_borxh(request):
         sipas_viteve[n] = sipas_viteve.get(n, 0) + 1
     veprimi = params.get('veprimi') or params.get('shkarko')
 
+    if veprimi in ('pdf', 'word') and not lista and shtepi_id.isdigit():   # nga faqja e shtëpisë
+        messages.warning(request, f'Kjo shtëpi nuk ka borxh deri në vitin {o["viti_deri"]} — letra nuk u krijua.')
+        return redirect('detaje_shtepia', pk=int(shtepi_id))
+
     if veprimi == 'pdf':
         if not lista:
             messages.warning(request, 'Nuk ka asnjë shtëpi me borxh sipas këtyre kritereve.')
@@ -885,7 +889,9 @@ def letrat_borxh(request):
         resp = HttpResponse(letrat_word(lista, o),
                             content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
         pjesa = ('vetem_' + '-'.join(map(str, o['vite_sakte']))) if o['vite_sakte'] else f'{o["min_vite"]}'
-        resp['Content-Disposition'] = f'attachment; filename="letrat_informim_{o["viti_deri"]}_{pjesa}vite.docx"'
+        emri = (f'letra_informim_{lista[0]["shtepi"].nr_shtepise}.docx' if shtepi_id.isdigit() else
+                f'letrat_informim_{o["viti_deri"]}_{pjesa}vite.docx')
+        resp['Content-Disposition'] = f'attachment; filename="{emri}"'
         return resp
 
     if veprimi == 'email' and request.method == 'POST' and not është_admin(request.user):
@@ -1131,6 +1137,8 @@ def detaje_shtepia(request, pk):
         'borxhi_total_varrezat': borxhi_total_varrezat,
         'nr_papaguara': len(papaguara),
         'nr_papaguara_varrezat': len(papaguara_varrezat),
+        'vitet_e_letres': list(range(timezone.localdate().year, timezone.localdate().year - 3, -1)),
+        'data_e_letres': letrat.data_e_sotme(),
         'viti_aktual': viti_aktual,
         'vitit_lista': vitit_lista,
         'faqja_aktive': 'shtepite',

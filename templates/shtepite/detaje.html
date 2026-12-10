@@ -31,7 +31,44 @@
   <a href="{% url 'shto_pagese_fondi' %}?shtepi={{ shtepi.pk }}&next={{ kjo_faqe|urlencode }}" class="btn-dytësor">🤲 Donacion për Fondin</a>
   <a href="{% url 'shto_pagese_varrezat' %}?shtepi={{ shtepi.pk }}&next={{ kjo_faqe|urlencode }}" class="btn-dytësor">⚰️ Paguaj varrezat</a>
   {% endif %}
+  {% if nr_papaguara and request.user.profili.është_admin %}
+  <button type="button" class="btn-dytësor" id="hapLetren" style="border-color:var(--gabim); color:var(--gabim);">✉️ Letër për borxh ({{ nr_papaguara }} vit{{ nr_papaguara|pluralize:'e' }})</button>
+  {% endif %}
 </div>
+
+{% if nr_papaguara and request.user.profili.është_admin %}
+<dialog class="puna-dialog" id="dialogLetra" aria-labelledby="letraTitulli" style="max-width:520px; margin:auto;">
+  <form method="get" action="{% url 'letrat_borxh' %}" target="_blank">
+    <input type="hidden" name="shtepi" value="{{ shtepi.pk }}">
+    <div class="puna-dialog-koka"><h3 id="letraTitulli">✉️ Letër "Informim" për borxhin</h3>
+      <button type="button" class="btn-ikon" data-mbyll aria-label="Mbyll">✕</button></div>
+    <div style="padding:16px 20px;">
+      <p style="margin:0 0 12px;"><strong>{{ shtepi.emri_i_plote }}</strong> · #{{ shtepi.nr_shtepise }}<br>
+        <span class="tekst-dytësor">{{ nr_papaguara }} vit{{ nr_papaguara|pluralize:'e' }} pa paguar{% if borxhi_total > 0 %} · {{ borxhi_total|euro }}{% endif %}</span></p>
+      <div class="grid-2">
+        <div class="forma-grup"><label>Borxhi deri në vitin</label>
+          <select name="viti_deri">{% for v in vitet_e_letres %}<option value="{{ v }}"{% if forloop.first %} selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="forma-grup"><label>Data e letrës</label><input type="text" name="data" value="{{ data_e_letres }}"></div>
+        <div class="forma-grup" style="grid-column:span 2;"><label>Afati për pagesë (opsionale)</label>
+          <input type="text" name="afati" placeholder="p.sh. 31.01.2027"></div>
+      </div>
+      <p class="ndihma">Letra është e njëjtë me ato te "Letrat për borxh" (teksti, Vërejtja, shkronjat e mëdha).</p>
+      <div class="flex gap-3" style="flex-wrap:wrap; margin-top:6px;">
+        <button type="submit" name="veprimi" value="word" class="btn-kryesor">📝 Word (për printim)</button>
+        <button type="submit" name="veprimi" value="pdf" class="btn-dytësor">🖨️ PDF</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+<script>
+(function () {
+  var d = document.getElementById('dialogLetra');
+  document.getElementById('hapLetren').addEventListener('click', function () { d.showModal(); });
+  d.querySelectorAll('[data-mbyll]').forEach(function (b) { b.addEventListener('click', function () { d.close(); }); });
+  d.querySelector('form').addEventListener('submit', function () { setTimeout(function () { d.close(); }, 300); });
+})();
+</script>
+{% endif %}
 
 <div class="grid-2" style="margin-bottom:24px;">
   <div class="card">
@@ -219,7 +256,7 @@
   <div class="card-header">
     <h5>📋 Historia e Pagesave — Antarësia</h5>
     <div class="flex gap-3">
-      {% if nr_papaguara and request.user.profili.mund_shikoje and not request.user.profili.vetem_shikim %}<a href="{% url 'letrat_borxh' %}?shtepi={{ shtepi.pk }}&shkarko=pdf" target="_blank" class="btn-dytësor btn-sm">✉️ Letër për borxh</a>{% endif %}
+      {% if nr_papaguara and request.user.profili.është_admin %}<button type="button" class="btn-dytësor btn-sm" onclick="document.getElementById('dialogLetra').showModal()">✉️ Letër për borxh</button>{% endif %}
       {% if request.user.profili.mund_regjistroje %}<a href="{% url 'shto_pagese_antaresia' %}?shtepi={{ shtepi.pk }}" class="btn-kryesor btn-sm">+ Pagesë e Re</a>{% endif %}
     </div>
   </div>

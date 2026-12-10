@@ -2433,3 +2433,36 @@ class BlloqetEReTest(TestCase):
             self.assertEqual(self.client.get(reverse(emri)).status_code, 302, emri)
         r = self.client.get(reverse('blloqet'))
         self.assertNotContains(r, 'Shëno bllok të marrë')
+
+
+class LetraPerNjeShtepiTest(TestCase):
+    """Te faqja e shtëpisë: letra "Informim" për borxhin vetëm për atë shtëpi (Word / PDF)."""
+
+    def setUp(self):
+        self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
+        ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
+        self.client.force_login(self.admin)
+        viti = timezone.localdate().year
+        self.sh = Shtepia.objects.create(nr_shtepise='0589', emri_kryefamiljarit='Jusuf', emri_prindit='Nuri',
+                                         mbiemri_kryefamiljarit='Jashari', viti_fillimit_antaresise=viti - 2)
+        self.pa_borxh = Shtepia.objects.create(nr_shtepise='0590', emri_kryefamiljarit='Besim', mbiemri_kryefamiljarit='Hoxha',
+                                               viti_fillimit_antaresise=viti, paguar_deri_viti=viti)
+
+    def test_letra(self):
+        from io import BytesIO
+        from docx import Document
+        r = self.client.get(reverse('detaje_shtepia', args=[self.sh.pk]))
+        self.assertContains(r, 'Letër për borxh (3 vite)')
+        self.assertContains(r, 'id="dialogLetra"')
+        r = self.client.get(reverse('letrat_borxh') + f'?shtepi={self.sh.pk}&veprimi=word&afati=31.01.2027')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('letra_informim_0589.docx', r['Content-Disposition'])
+        teksti = '\n'.join(c.text for t in Document(BytesIO(r.content)).tables for row in t.rows for c in row.cells)
+        self.assertIn('Jusuf', teksti)
+        self.assertEqual(teksti.count('Informim'), 1)            # vetëm një letër
+        r = self.client.get(reverse('letrat_borxh') + f'?shtepi={self.sh.pk}&veprimi=pdf')
+        self.assertEqual(r['Content-Type'], 'application/pdf')
+        # shtëpia pa borxh: kthehet te faqja e saj me paralajmërim, pa buton
+        self.assertNotContains(self.client.get(reverse('detaje_shtepia', args=[self.pa_borxh.pk])), 'id="dialogLetra"')
+        r = self.client.get(reverse('letrat_borxh') + f'?shtepi={self.pa_borxh.pk}&veprimi=word')
+        self.assertRedirects(r, reverse('detaje_shtepia', args=[self.pa_borxh.pk]), fetch_redirect_response=False)
