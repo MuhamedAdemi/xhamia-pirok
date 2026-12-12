@@ -208,7 +208,7 @@ def fillo_nga_zero():
     Para fshirjes ruhet një backup i plotë në server."""
     from django.contrib.auth.models import User
     from django.db import transaction
-    from .models import MesazhSMS, ProfilShtepi
+    from .models import HapjaKasafortes, MesazhSMS, ProfilShtepi
 
     emri, te_dhenat = krijo_zip()
     rruga = dosja_backup() / f'para-fshirjes_{emri}'
@@ -218,6 +218,7 @@ def fillo_nga_zero():
         PagesaAntaresia.objects.all().delete()
         PagesaVarrezave.objects.all().delete()
         PagesaFondi.objects.all().delete()
+        HapjaKasafortes.objects.all().delete()
         Harxhimi.objects.all().delete()
         MesazhSMS.objects.all().delete()
         Shtepia.objects.all().delete()          # fshin edhe ProfilShtepi (cascade)

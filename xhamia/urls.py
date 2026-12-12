@@ -1,6 +1,6 @@
 from django.urls import path
 from django.contrib.auth import views as auth_views
-from . import views, views_puna
+from . import views, views_puna, views_kasafortat
 
 urlpatterns = [
     # Puna e përditshme (si Masjid Manager)
@@ -75,6 +75,8 @@ urlpatterns = [
     path('pagesat/antaresia/<int:pk>/sms/', views.dergo_sms_antaresia, name='dergo_sms_antaresia'),
 
     # Pagesat Fondi
+    path('kasafortat/', views_kasafortat.kasafortat, name='kasafortat'),
+    path('kasafortat/hapja/<int:pk>/procesverbali/', views_kasafortat.procesverbali, name='procesverbali_kasafortes'),
     path('pagesat/fondi/', views.lista_pagesa_fondi, name='lista_pagesa_fondi'),
     path('pagesat/fondi/shto/', views.shto_pagese_fondi, name='shto_pagese_fondi'),
     path('pagesat/fondi/<int:pk>/ndrysho/', views.ndrysho_pagese_fondi, name='ndrysho_pagese_fondi'),

@@ -1,0 +1,92 @@
+{% extends 'base.html' %}
+{% load static shumat widget_tweaks %}
+{% block titulli %}Kasafortat — Xhamia Pirok{% endblock %}
+{% block stile %}<link rel="stylesheet" href="{% static 'css/bi.css' %}"><link rel="stylesheet" href="{% static 'css/blloqet.css' %}">{% endblock %}
+
+{% block kontent %}
+<div class="page-header">
+  <div>
+    <h2>🔐 Kasafortat e donacioneve</h2>
+    <p>Paratë që xhemati i fut pa emër në kasaforta. Kur hapet një kasafortë, shuma e numëruar hyn vetë te Fondi i xhamisë.</p>
+  </div>
+</div>
+
+<div class="bi-faqja">
+  <div class="bl-rrjeta" style="margin-bottom:18px;">
+    {% for x in kartat %}
+    <div class="bl-karta"{% if not x.k.aktive %} style="opacity:.6;"{% endif %}>
+      <div class="bl-karta-koka"><span class="bl-karta-nr">🔐 {{ x.k.emri }}</span>
+        {% if eshte_admin %}<a class="btn-ikon" href="?ndrysho={{ x.k.pk }}#kasaforta" title="Ndrysho emrin / vendin">✏️</a>{% endif %}</div>
+      <div class="bl-karta-rresht"><span>📍 {{ x.k.vendndodhja|default:"vendi pa shënuar" }}</span>{% if not x.k.aktive %}<span>jashtë përdorimit</span>{% endif %}</div>
+      <div class="bl-karta-rresht">{% if x.e_fundit %}<span>hapur së fundi <strong>{{ x.e_fundit.data|date:"d.m.Y" }}</strong> (para {{ x.dite }} ditësh)</span>
+        <span>{{ x.e_fundit.teksti }}</span>{% else %}<span>ende pa asnjë hapje të shënuar</span>{% endif %}</div>
+      <div class="bl-karta-rresht"><span>{{ viti }}: <strong>{{ x.viti|euro }}</strong></span><span>gjithsej: <strong>{{ x.gjithsej|euro }}</strong></span><span>{{ x.hapje }} hapje</span></div>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if form %}
+  <section class="bi-karta" style="max-width:860px;">
+    <header><div><h5>➕ Shëno paratë e nxjerra nga kasaforta</h5><span class="bi-shenim">Shkruani sa numëruat në secilën monedhë; monedhat që s'kishte lërini bosh.</span></div></header>
+    <form method="post" onsubmit="var b=this.querySelector('[type=submit]'); b.disabled=true; b.textContent='⏳ Duke ruajtur…';">
+      {% csrf_token %}<input type="hidden" name="veprimi" value="hapja">
+      {% for e in form.non_field_errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}
+      <div class="grid-2">
+        <div class="forma-grup"><label>Kasaforta</label>{% render_field form.kasaforta %}{% for e in form.kasaforta.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+        <div class="forma-grup"><label>Data e hapjes</label>{% render_field form.data %}{% for e in form.data.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+      </div>
+      <div class="grid-4">
+        {% for f in form %}{% if f.name == 'den' or f.name == 'eur' or f.name == 'chf' or f.name == 'usd' %}
+        <div class="forma-grup"><label>{{ f.label }}</label>{% render_field f placeholder="0" inputmode="decimal" %}{% for e in f.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+        {% endif %}{% endfor %}
+      </div>
+      <div class="forma-grup"><label>Kush i numëroi paratë (arkëtari, anëtarët e Këshillit)</label>{% render_field form.pranishem placeholder="Emrat e atyre që ishin të pranishëm" %}{% for e in form.pranishem.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+      <div class="forma-grup"><label>Shënime (opsionale)</label>{% render_field form.shenime %}</div>
+      <details style="margin-bottom:14px;"{% if form.blloku.value or form.nr_fatures.value or form.blloku.errors %} open{% endif %}>
+        <summary style="cursor:pointer; font-weight:650;">🧾 E shkrova edhe në bllokun e fondit (opsionale)</summary>
+        <div class="grid-2" style="margin-top:10px;">
+          <div class="forma-grup"><label>Blloku</label>{% render_field form.blloku inputmode="numeric" %}{% for e in form.blloku.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+          <div class="forma-grup"><label>Nr. i faturës</label>{% render_field form.nr_fatures inputmode="numeric" %}{% for e in form.nr_fatures.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+        </div>
+        <p class="ndihma">Çdo monedhë merr faturë më vete: me denarë dhe euro përdoren dy numra radhazi. Pa bllok, aplikacioni jep vetë një numër të brendshëm (KAS-…).</p>
+      </details>
+      <button type="submit" class="btn-kryesor">💾 Regjistro në Fond</button>
+    </form>
+  </section>
+  {% endif %}
+
+  <section class="bi-karta">
+    <header><div><h5>📜 Hapjet e kasafortave</h5><span class="bi-shenim">nga më e reja · procesverbali printohet dhe nënshkruhet</span></div></header>
+    <div style="overflow-x:auto;">
+    <table class="tabela-xhami">
+      <thead><tr><th>Nr</th><th>Data</th><th>Kasaforta</th><th>Shuma</th><th class="djathtas">≈ €</th><th>Numëruar nga</th><th></th></tr></thead>
+      <tbody>
+        {% for h in hapjet %}
+        <tr><td>{{ h.nr_tekst }}</td><td>{{ h.data|date:"d.m.Y" }}</td><td>{{ h.kasaforta.emri }}</td>
+          <td>{% for p in h.lista %}<a href="{{ p.get_absolute_url }}" title="{{ p.fatura_tekst }}"><strong>{{ p.shuma_origjinale }}</strong></a>{% if not forloop.last %} + {% endif %}{% empty %}—{% endfor %}</td>
+          <td class="djathtas">{{ h.eur|euro }}</td><td>{{ h.pranishem }}{% if h.shenime %}<br><small class="tekst-dytësor">{{ h.shenime }}</small>{% endif %}</td>
+          <td style="white-space:nowrap;"><a class="btn-dytësor btn-sm" target="_blank" href="{% url 'procesverbali_kasafortes' h.pk %}">🖨️ Procesverbali</a>
+            {% if eshte_admin %}<form method="post" style="display:inline;" onsubmit="return confirm('Ta fshij këtë hapje? Fshihen edhe hyrjet e saj në Fond.');">{% csrf_token %}
+              <input type="hidden" name="veprimi" value="fshi"><input type="hidden" name="pk" value="{{ h.pk }}"><button class="btn-ikon" title="Fshi">🗑️</button></form>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="7" style="text-align:center; padding:24px;" class="tekst-dytësor">Asnjë hapje ende.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  {% if form_k %}
+  <details class="bi-karta" id="kasaforta" style="max-width:860px;"{% if ndryshim or form_k.errors %} open{% endif %}>
+    <summary style="cursor:pointer; font-weight:650;">{% if ndryshim %}✏️ Ndrysho: {{ ndryshim.emri }}{% else %}➕ Shto kasafortë tjetër{% endif %}</summary>
+    <form method="post" style="margin-top:12px;">
+      {% csrf_token %}<input type="hidden" name="veprimi" value="kasaforta">
+      <div class="grid-2">
+        <div class="forma-grup"><label>Emri</label>{% render_field form_k.emri placeholder="p.sh. Kasaforta 3" %}{% for e in form_k.emri.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+        <div class="forma-grup"><label>Ku ndodhet</label>{% render_field form_k.vendndodhja placeholder="p.sh. te hyrja kryesore" %}</div>
+      </div>
+      <label style="display:flex; gap:8px; align-items:center; margin-bottom:12px;">{% render_field form_k.aktive style="width:auto;" %} Në përdorim</label>
+      <button type="submit" class="btn-kryesor">💾 Ruaj</button>{% if ndryshim %} <a href="{% url 'kasafortat' %}" class="btn-dytësor">Anulo</a>{% endif %}
+    </form>
+  </details>
+  {% endif %}
+</div>
+{% endblock %}

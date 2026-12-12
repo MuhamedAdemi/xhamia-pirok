@@ -43,6 +43,7 @@ FAQET_E_MONITORUESIT = {
     'lista_shtepive', 'detaje_shtepia',
     'lista_pagesa_antaresia', 'detaje_pagesa_antaresia', 'fatura_antaresia_pdf',
     'lista_pagesa_fondi', 'detaje_pagesa_fondi', 'fatura_fondi_pdf',
+    'kasafortat', 'procesverbali_kasafortes',
     'lista_pagesa_varrezave', 'detaje_pagesa_varrezat', 'fatura_varrezat_pdf',
     'lista_harxhimeve', 'detaje_harxhimi', 'fletepagesa_pdf', 'dokumenti_harxhimit',
     # Blloqet e Myftinisë (vetëm shikim): lista vjetore, pasqyra me Myftininë + dokumenti, blloku, fletorja e bllokut

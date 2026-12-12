@@ -150,6 +150,10 @@ and open a new Bash console). Free tier: requests must be fast — avoid heavy w
   served only to staff by `dokumenti_harxhimit`; `xhamia/dokumentet.py`: PDF ≤ 3 MB, photos re-encoded to JPG ≤ 1800 px;
   Backup page shows used space vs the ~512 MB free-tier quota, a per-year ZIP and "remove from server" (record stays).
   Files are not in the JSON backup. Deleting/replacing an expense deletes its file.
+- **Kasafortat** (`kasafortat/`, `xhamia/kasafortat.py`, `views_kasafortat.py`): donation safes, not houses. Each opening
+  (`HapjaKasafortes`, yearly nr 1/26, who counted) creates one `PagesaFondi` per currency (type "Kasaforta", FK `hapja`,
+  no surname); amounts live only in those payments. Without a block the nr is internal `KAS-26-01-DEN`; with a block each
+  currency takes the next invoice nr. Printable minutes for signature. Admin/cashier register, MONITORUES view.
 - **Zekati**: `PagesaFondi.eshte_zekat` (auto for type "Zeqati") and `Harxhimi.nga_zekati`
   — money dedicated to the mekteb (Qur'ans, pupils); the fund ledger shows the zekat balance and "Fondi i lirë" separately.
 - **Njoftime & Urime** (`njoftime/`, `xhamia/njoftimet.py`, model `Njoftim`, admin only): one SMS to every active house

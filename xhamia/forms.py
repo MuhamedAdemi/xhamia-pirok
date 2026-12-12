@@ -439,6 +439,8 @@ class PagesaFondiForm(ShumaMonedhaMixin, forms.ModelForm):
         super().__init__(*args, **kwargs)
         aktual = self.instance.lloji if self.instance.pk else None
         self.fields['lloji'].choices = [(e, e) for e in llojet_hyrese_te_fondit(aktual)]
+        if self.instance.hapja_id:   # para nga kasaforta: nuk ka mbiemër
+            self.fields['mbiemri_donatorit'].required = False
 
     @classmethod
     def per_ndryshim(cls, pagese, data=None):
@@ -477,6 +479,60 @@ class PagesaFondiForm(ShumaMonedhaMixin, forms.ModelForm):
             'arsyeja': 'Arsyeja / Qëllimi (p.sh. emri i aktivitetit)',
             'shenime': 'Shënime',
         }
+
+
+class KasafortaForm(forms.ModelForm):
+    class Meta:
+        from .models import Kasaforta as _K
+        model = _K
+        fields = ['emri', 'vendndodhja', 'aktive']
+
+
+class HapjaKasafortesForm(forms.ModelForm):
+    """Paratë e numëruara nga një kasafortë, sipas monedhës. Blloku është opsional (pa të: numër i brendshëm)."""
+    den = forms.DecimalField(label='Denarë', max_digits=10, decimal_places=2, min_value=0, required=False)
+    eur = forms.DecimalField(label='Euro (€)', max_digits=10, decimal_places=2, min_value=0, required=False)
+    chf = forms.DecimalField(label='Franga (CHF)', max_digits=10, decimal_places=2, min_value=0, required=False)
+    usd = forms.DecimalField(label='Dollarë ($)', max_digits=10, decimal_places=2, min_value=0, required=False)
+    blloku = forms.CharField(label='Blloku', max_length=10, required=False)
+    nr_fatures = forms.CharField(label='Nr. i faturës', max_length=6, required=False)
+
+    class Meta:
+        from .models import HapjaKasafortes as _H
+        model = _H
+        fields = ['kasaforta', 'data', 'pranishem', 'shenime']
+        widgets = {'data': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d')}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['kasaforta'].queryset = self.fields['kasaforta'].queryset.filter(aktive=True)
+        self.fields['kasaforta'].empty_label = '— Zgjidhni kasafortën —'
+
+    def clean_data(self):
+        data = self.cleaned_data['data']
+        if data > timezone.localdate():
+            raise forms.ValidationError('Data nuk mund të jetë në të ardhmen.')
+        return data
+
+    def clean(self):
+        from .models import FaturaEPrishur
+        cd = super().clean()
+        cd['shumat'] = [(m, cd[f]) for f, m in (('den', 'MKD'), ('eur', 'EUR'), ('chf', 'CHF'), ('usd', 'USD')) if cd.get(f)]
+        if not cd['shumat'] and not self.errors:
+            raise forms.ValidationError('Shkruani së paku një shumë (denarë, euro, franga ose dollarë).')
+        blloku, nr = (cd.get('blloku') or '').strip(), (cd.get('nr_fatures') or '').strip()
+        cd['blloku'], cd['numrat'] = blloku, []
+        if bool(blloku) != bool(nr):
+            self.add_error('nr_fatures' if blloku else 'blloku', 'Shkruani edhe bllokun edhe numrin, ose lërini të dyja bosh.')
+        elif nr and not nr.isdigit():
+            self.add_error('nr_fatures', 'Numri i faturës shkruhet vetëm me shifra.')
+        elif nr:   # një faturë për çdo monedhë: numrat njëri pas tjetrit
+            cd['numrat'] = [str(int(nr) + i).zfill(len(nr)) for i in range(len(cd['shumat']))]
+            if PagesaFondi.objects.filter(blloku=blloku, nr_fatures__in=cd['numrat']).exists():
+                self.add_error('nr_fatures', f'Njëra nga faturat {", ".join(cd["numrat"])} është regjistruar tashmë.')
+            elif FaturaEPrishur.objects.filter(lloji='fondi', blloku=blloku, nr_fatures__in=cd['numrat']).exists():
+                self.add_error('nr_fatures', f'Njëra nga faturat {", ".join(cd["numrat"])} është shënuar si E PRISHUR.')
+        return cd
 
 
 class PagesaVarrezaveForm(ShumaMonedhaMixin, VitetFormMixin, forms.ModelForm):

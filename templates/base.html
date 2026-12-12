@@ -81,6 +81,7 @@
         <a href="{% url 'lista_shtepive' %}" class="{% if faqja_aktive == 'shtepite' %}aktive{% endif %}"><span class="ikona">🏠</span> Shtëpitë (ABC)</a>
         <a href="{% url 'lista_pagesa_antaresia' %}" class="{% if faqja_aktive == 'pagesat_antaresia' %}aktive{% endif %}"><span class="ikona">📋</span> Pagesat e antarësisë</a>
         <a href="{% url 'lista_pagesa_fondi' %}" class="{% if faqja_aktive == 'pagesat_fondi' %}aktive{% endif %}"><span class="ikona">🤲</span> Donacionet e fondit</a>
+        {% if request.user.profili.mund_shikoje or request.user.profili.mund_regjistroje %}<a href="{% url 'kasafortat' %}" class="{% if faqja_aktive == 'kasafortat' %}aktive{% endif %}"><span class="ikona">🔐</span> Kasafortat</a>{% endif %}
         <a href="{% url 'lista_pagesa_varrezave' %}" class="{% if faqja_aktive == 'pagesat_varrezat' %}aktive{% endif %}"><span class="ikona">⚰️</span> Pagesat e varrezave</a>
         {% if request.user.profili.mund_shikoje %}
         <a href="{% url 'lista_harxhimeve' %}" class="{% if faqja_aktive == 'harxhimet' and request.path != '/harxhimet/shto/' %}aktive{% endif %}"><span class="ikona">🧾</span> Harxhimet</a>

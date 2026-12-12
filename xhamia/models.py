@@ -383,6 +383,45 @@ class PagesaAntaresia(VitetMixin, MonedhaMixin, models.Model):
                 for v, shumat in self.shumat_e_viteve().items()]
 
 
+class Kasaforta(models.Model):
+    """Kasafortë / kuti donacionesh në xhami (njerëzit fusin para nga lart, pa emër). Nuk është shtëpi."""
+    emri = models.CharField(max_length=60, unique=True, verbose_name='Emri')
+    vendndodhja = models.CharField(max_length=120, blank=True, verbose_name='Ku ndodhet')
+    aktive = models.BooleanField(default=True, verbose_name='Në përdorim')
+
+    class Meta:
+        ordering = ['emri']
+        verbose_name = 'Kasafortë'
+        verbose_name_plural = 'Kasafortat'
+
+    def __str__(self):
+        return self.emri
+
+
+class HapjaKasafortes(models.Model):
+    """Një hapje e kasafortës: paratë u numëruan dhe hynë në Fond. Shumat ruhen VETËM te pagesat e fondit
+    (një PagesaFondi për çdo monedhë, `pagesat`), që totali të jetë gjithmonë një."""
+    kasaforta = models.ForeignKey(Kasaforta, on_delete=models.PROTECT, related_name='hapjet')
+    numri = models.PositiveIntegerField(verbose_name='Nr. i hapjes në vit')
+    data = models.DateField(verbose_name='Data e hapjes')
+    pranishem = models.CharField(max_length=200, verbose_name='Kush i numëroi paratë')
+    shenime = models.CharField(max_length=300, blank=True, verbose_name='Shënime')
+    arktar = models.ForeignKey(User, on_delete=models.PROTECT, related_name='hapjet_e_kasafortave')
+    krijuar_me = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-data', '-pk']
+        verbose_name = 'Hapje kasaforte'
+        verbose_name_plural = 'Hapjet e kasafortave'
+
+    @property
+    def nr_tekst(self):
+        return f'{self.numri}/{self.data:%y}'
+
+    def __str__(self):
+        return f'{self.kasaforta} — hapja {self.nr_tekst}'
+
+
 class PagesaFondi(MonedhaMixin, models.Model):
     FUSHA_EUR = 'shuma'
     URL_DETAJE = 'detaje_pagesa_fondi'
@@ -390,6 +429,7 @@ class PagesaFondi(MonedhaMixin, models.Model):
     # Lloji është emri i një LlojiPageses hyrëse (p.sh. "Fond Xhamie", "Kurbana", "Zeqati").
     LLOJI_PARAZGJEDHUR = 'Fond Xhamie'
     LLOJI_AKTIVITET = 'Aktivitet'
+    LLOJI_KASAFORTA = 'Kasaforta'
 
     blloku = models.CharField(max_length=10, blank=True, verbose_name='Blloku')
     nr_fatures = models.CharField(max_length=30, verbose_name='Nr. i Faturës')
@@ -397,6 +437,9 @@ class PagesaFondi(MonedhaMixin, models.Model):
     shtepia = models.ForeignKey(
         'Shtepia', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='pagesat_fondit', verbose_name='Shtëpia',
+    )
+    hapja = models.ForeignKey(   # para nga kasaforta (pa donator)
+        HapjaKasafortes, on_delete=models.CASCADE, null=True, blank=True, editable=False, related_name='pagesat',
     )
     emri_donatorit = models.CharField(max_length=100, verbose_name='Emri')
     mbiemri_donatorit = models.CharField(max_length=100, verbose_name='Mbiemri')
