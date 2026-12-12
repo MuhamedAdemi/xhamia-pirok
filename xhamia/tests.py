@@ -2469,67 +2469,109 @@ class LetraPerNjeShtepiTest(TestCase):
 
 
 class KasafortatTest(TestCase):
-    """Paratë e kasafortave hyjnë në Fond (një pagesë për monedhë), pa shtëpi dhe pa donator."""
+    """Paratë e kasafortave hyjnë në Fond si një faturë (edhe me disa monedha), pa shtëpi dhe pa donator."""
 
     def setUp(self):
         from .models import Kasaforta
         self.admin = User.objects.create_user('admin', password='x', first_name='A', last_name='B')
         ProfilStafi.objects.create(user=self.admin, rol='ADMIN')
         self.client.force_login(self.admin)
-        self.k = Kasaforta.objects.get(emri='Kasaforta 1')      # krijuar nga migrimi
+        self.k = Kasaforta.objects.get()      # një profil i vetëm, nga migrimi
 
-    def _hap(self, **ndryshime):
+    def _hap(self, url='', **ndryshime):
         te_dhenat = {'veprimi': 'hapja', 'kasaforta': self.k.pk, 'data': '2026-12-11', 'pranishem': 'Arketari, Kryetari',
                      'den': '10050', 'eur': '30'}
         te_dhenat.update(ndryshime)
-        return self.client.post(reverse('kasafortat'), te_dhenat, follow=True)
+        return self.client.post(reverse('kasafortat') + url, te_dhenat, follow=True)
 
-    def test_hapja_hyn_ne_fond(self):
+    def _dhurim(self, nr, blloku='3502'):
+        return PagesaFondi.objects.create(
+            blloku=blloku, nr_fatures=nr, lloji='Fond Xhamie', emri_donatorit='Agim', mbiemri_donatorit='Gashi',
+            shuma=Decimal('50'), monedha='EUR', shuma_monedhe=Decimal('50'), data_pageses=date(2026, 12, 2), arktar=self.admin)
+
+    def test_nje_fature_me_dy_monedha(self):
         from io import BytesIO
         from pypdf import PdfReader
-        from . import fondi
-        from .models import HapjaKasafortes
-        r = self._hap()
-        self.assertContains(r, '10.050 den')
+        from . import analiza, blloqet, fondi
+        from .models import BllokuFaturave, HapjaKasafortes, totalet_sipas_monedhes
+        self._dhurim('116720')
+        form = self.client.get(reverse('kasafortat')).context['form']          # blloku aktual dhe numri i radhës
+        self.assertEqual((form.initial['blloku'], form.initial['nr_fatures'], form.initial['kasaforta']), ('3502', '116721', self.k.pk))
+        r = self._hap(blloku='3502', nr_fatures='116721')
+        self.assertContains(r, '10.050 den + 30 €')
         h = HapjaKasafortes.objects.get()
-        self.assertEqual((h.nr_tekst, h.arktar), ('1/26', self.admin))
-        den, eur = h.pagesat.order_by('pk')
-        self.assertEqual((den.nr_fatures, den.monedha, den.shuma_monedhe, den.lloji, den.shtepia),
-                         ('KAS-26-01-DEN', 'MKD', Decimal('10050'), 'Kasaforta', None))
-        self.assertEqual((eur.nr_fatures, eur.shuma), ('KAS-26-01-EUR', Decimal('30')))
-        self.assertEqual(Shtepia.objects.count(), 0)
+        p = h.pagesat.get()
+        self.assertEqual((h.nr_tekst, p.fatura_tekst, p.lloji, p.shtepia), ('1/26', 'Bllok 3502 nr 116721', 'Kasaforta', None))
+        self.assertEqual(p.shuma, sum(x[2] for x in p.pjeset()))
+        self.assertEqual(p.shuma_origjinale, '10.050 den + 30 €')
+        # totalet kudo: fletorja e fondit, blloku, dashboardi
         m = fondi.muaji(2026, 12)
-        self.assertEqual((m['t_hyra'].shumat['MKD'], m['t_hyra'].shumat['EUR']), (Decimal('10050'), Decimal('30')))
+        self.assertEqual((m['t_hyra'].shumat['MKD'], m['t_hyra'].shumat['EUR']), (Decimal('10050'), Decimal('80')))
+        t = totalet_sipas_monedhes(PagesaFondi.objects.all())
+        self.assertEqual((t['MKD'], t['EUR']), (Decimal('10050'), Decimal('80')))
+        g = blloqet.gjendja(BllokuFaturave.objects.get(blloku='3502'))
+        self.assertEqual((g['pagesa'], g['den'], g['eur'], g['i_radhes']), (2, Decimal('10050'), Decimal('80'), '116722'))
+        self.assertEqual(sorted(x[7] for x in analiza.faktet_fondi()['hyrjet']), [30, 50, 10050])
         teksti = PdfReader(BytesIO(self.client.get(reverse('procesverbali_kasafortes', args=[h.pk])).content)).pages[0].extract_text()
         self.assertIn('10.050 den', teksti)
-        self.assertIn('Arketari, Kryetari', teksti)
-        for url in (reverse('lista_pagesa_fondi'), den.get_absolute_url(), reverse('fatura_fondi_pdf', args=[den.pk]),
+        self.assertIn('30 €', teksti)
+        self.assertIn('116721', teksti)
+        for url in (reverse('lista_pagesa_fondi'), p.get_absolute_url(), reverse('fatura_fondi_pdf', args=[p.pk]),
                     reverse('dashboard_fondi'), reverse('puna_hyrese'), reverse('fletorja_fondit') + '?periudha=v&viti=2026',
-                    reverse('ndrysho_pagese_fondi', args=[den.pk])):
+                    reverse('fletorja_bllokut') + '?lloji=fondi&blloku=3502'):
             self.assertEqual(self.client.get(url).status_code, 200, url)
-        # korrigjimi i shumës punon edhe pa mbiemër; hapja tregon shumën e re
-        r = self.client.post(reverse('ndrysho_pagese_fondi', args=[eur.pk]), {
-            'nr_fatures': eur.nr_fatures, 'blloku': '', 'lloji': 'Kasaforta', 'emri_donatorit': 'Kasaforta 1', 'mbiemri_donatorit': '',
-            'data_pageses': '2026-12-11', 'shuma_hyrese': '35', 'monedha': 'EUR', 'kursi': '61.5'})
-        self.assertEqual(r.status_code, 302)
-        self.assertContains(self.client.get(reverse('kasafortat')), '35 €')
-        self._hap(eur='')
-        self.assertEqual(HapjaKasafortes.objects.order_by('pk').last().nr_tekst, '2/26')
+
+    def test_ndryshimi(self):
+        from .models import HapjaKasafortes
+        self._dhurim('116720')
+        self._hap(blloku='', nr_fatures='')                                     # u regjistrua pa bllok
+        h = HapjaKasafortes.objects.get()
+        p = h.pagesat.get()
+        self.assertEqual(p.nr_fatures, 'KAS-26-01')
+        r = self.client.get(reverse('ndrysho_pagese_fondi', args=[p.pk]))        # te Kasafortat, jo te forma e donacionit
+        self.assertRedirects(r, reverse('kasafortat') + f'?hapja={h.pk}#forma', fetch_redirect_response=False)
+        r = self.client.get(reverse('kasafortat') + f'?hapja={h.pk}')
+        self.assertContains(r, 'Vendos të radhës: 3502 nr 116721')
+        PagesaFondi.objects.filter(pk=p.pk).update(shuma=Decimal('199'))         # kursi i atëhershëm
+        self._hap(f'?hapja={h.pk}', blloku='3502', nr_fatures='116721')          # shuma e njëjtë → vlera në € nuk preket
+        p.refresh_from_db()
+        self.assertEqual((p.fatura_tekst, p.shuma, HapjaKasafortes.objects.count()), ('Bllok 3502 nr 116721', Decimal('199'), 1))
+        self.assertIn('ishte KAS-26-01, 10.050 den + 30 €', p.shenime)
+        self.assertContains(self._hap(f'?hapja={h.pk}', blloku='3502', nr_fatures='116720'), 'regjistruar tashmë')
+        self._hap(f'?hapja={h.pk}', blloku='3502', nr_fatures='116721', eur='35')
+        p.refresh_from_db()
+        self.assertEqual(p.shuma_origjinale, '10.050 den + 35 €')
+        # emri i kasafortës ndryshon edhe te fondi; fshirja heq edhe hyrjen
+        self.client.post(reverse('kasafortat') + f'?ndrysho={self.k.pk}', {'veprimi': 'kasaforta', 'emri': 'Kutia', 'vendndodhja': '', 'aktive': 'on'})
+        p.refresh_from_db()
+        self.assertEqual(p.emri_donatorit, 'Kutia')
         self.client.post(reverse('kasafortat'), {'veprimi': 'fshi', 'pk': h.pk})
         self.assertEqual(PagesaFondi.objects.count(), 1)
 
-    def test_kontrollet_dhe_blloku(self):
+    def test_kontrollet(self):
         self.assertContains(self._hap(den='', eur=''), 'së paku një shumë')
         self.assertContains(self._hap(blloku='3503'), 'ose lërini të dyja bosh')
         self.assertContains(self._hap(data='2099-01-01'), 'në të ardhmen')
         self.assertEqual(PagesaFondi.objects.count(), 0)
-        self._hap(blloku='3503', nr_fatures='350101')
-        self.assertEqual(sorted(PagesaFondi.objects.values_list('nr_fatures', flat=True)), ['350101', '350102'])
-        self.assertContains(self._hap(blloku='3503', nr_fatures='350102'), 'është regjistruar tashmë')
-        self.assertEqual(PagesaFondi.objects.count(), 2)
+
+    def test_migrimi_bashkon_monedhat(self):
+        from importlib import import_module
+        from django.apps import apps
+        from .models import HapjaKasafortes
+        h = HapjaKasafortes.objects.create(kasaforta=self.k, numri=1, data=date(2026, 12, 12), pranishem='A', arktar=self.admin)
+        for nr, mon, sh, mkd, eur in (('DEN', 'MKD', '10050', '10050', '163.41'), ('EUR', 'EUR', '30', '1845', '30')):
+            PagesaFondi.objects.create(hapja=h, nr_fatures=f'KAS-26-01-{nr}', lloji='Kasaforta', emri_donatorit='K', monedha=mon,
+                                       shuma_monedhe=Decimal(sh), shuma_mkd=Decimal(mkd), shuma=Decimal(eur),
+                                       data_pageses=h.data, arktar=self.admin)
+        import_module('xhamia.migrations.0037_kasaforta_nje_fature').nje_fature_per_hapje(apps, None)
+        p = PagesaFondi.objects.get()
+        self.assertEqual((p.nr_fatures, p.shuma, p.shuma_mkd, p.shuma_origjinale),
+                         ('KAS-26-01', Decimal('193.41'), Decimal('11895'), '10.050 den + 30 €'))
 
     def test_lejet(self):
+        from .models import HapjaKasafortes
         self._hap()
+        h = HapjaKasafortes.objects.get()
         for rol, sheh in (('MONITORUES', True), ('STAF', False)):
             u = User.objects.create_user(rol, password='x')
             ProfilStafi.objects.create(user=u, rol=rol)
@@ -2539,4 +2581,5 @@ class KasafortatTest(TestCase):
             if sheh:
                 self.assertNotContains(r, 'Regjistro në Fond')
             self._hap()
-            self.assertEqual(PagesaFondi.objects.count(), 2)
+            self._hap(f'?hapja={h.pk}', den='1')
+            self.assertEqual(PagesaFondi.objects.get().shuma_monedhe, Decimal('10050'))

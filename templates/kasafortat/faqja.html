@@ -26,8 +26,8 @@
   </div>
 
   {% if form %}
-  <section class="bi-karta" style="max-width:860px;">
-    <header><div><h5>➕ Shëno paratë e nxjerra nga kasaforta</h5><span class="bi-shenim">Shkruani sa numëruat në secilën monedhë; monedhat që s'kishte lërini bosh.</span></div></header>
+  <section class="bi-karta" id="forma" style="max-width:860px;{% if hapja %} border:2px solid #2a78d6;{% endif %}">
+    <header><div><h5>{% if hapja %}✏️ Ndrysho hapjen nr. {{ hapja.nr_tekst }}{% else %}➕ Shëno paratë e nxjerra nga kasaforta{% endif %}</h5><span class="bi-shenim">Shkruani sa numëruat në secilën monedhë; monedhat që s'kishte lërini bosh.</span></div></header>
     <form method="post" onsubmit="var b=this.querySelector('[type=submit]'); b.disabled=true; b.textContent='⏳ Duke ruajtur…';">
       {% csrf_token %}<input type="hidden" name="veprimi" value="hapja">
       {% for e in form.non_field_errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}
@@ -42,15 +42,15 @@
       </div>
       <div class="forma-grup"><label>Kush i numëroi paratë (arkëtari, anëtarët e Këshillit)</label>{% render_field form.pranishem placeholder="Emrat e atyre që ishin të pranishëm" %}{% for e in form.pranishem.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
       <div class="forma-grup"><label>Shënime (opsionale)</label>{% render_field form.shenime %}</div>
-      <details style="margin-bottom:14px;"{% if form.blloku.value or form.nr_fatures.value or form.blloku.errors %} open{% endif %}>
-        <summary style="cursor:pointer; font-weight:650;">🧾 E shkrova edhe në bllokun e fondit (opsionale)</summary>
-        <div class="grid-2" style="margin-top:10px;">
-          <div class="forma-grup"><label>Blloku</label>{% render_field form.blloku inputmode="numeric" %}{% for e in form.blloku.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
-          <div class="forma-grup"><label>Nr. i faturës</label>{% render_field form.nr_fatures inputmode="numeric" %}{% for e in form.nr_fatures.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
-        </div>
-        <p class="ndihma">Çdo monedhë merr faturë më vete: me denarë dhe euro përdoren dy numra radhazi. Pa bllok, aplikacioni jep vetë një numër të brendshëm (KAS-…).</p>
-      </details>
-      <button type="submit" class="btn-kryesor">💾 Regjistro në Fond</button>
+      <div class="grid-2">
+        <div class="forma-grup"><label>Blloku i fondit</label>{% render_field form.blloku inputmode="numeric" id="kasBlloku" %}{% for e in form.blloku.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+        <div class="forma-grup"><label>Nr. i faturës</label>{% render_field form.nr_fatures inputmode="numeric" id="kasNr" %}{% for e in form.nr_fatures.errors %}<p class="gabim-fusha">{{ e }}</p>{% endfor %}</div>
+      </div>
+      <p class="ndihma" style="margin-bottom:14px;">{% if hapja %}Shkruani bllokun dhe numrin që përdorët.{% if form.sugjerimi.0 %}
+        <button type="button" class="btn-dytësor btn-sm" onclick="document.getElementById('kasBlloku').value='{{ form.sugjerimi.0 }}'; document.getElementById('kasNr').value='{{ form.sugjerimi.1 }}';">Vendos të radhës: {{ form.sugjerimi.0 }} nr {{ form.sugjerimi.1 }}</button>{% endif %}
+        {% else %}Plotësohen vetë me bllokun aktual të fondit dhe numrin e radhës — ndryshojini nëse duhet.{% endif %}
+        Të gjitha monedhat hyjnë në një faturë. Nëse i lini bosh, aplikacioni jep numër të brendshëm (KAS-…).</p>
+      <button type="submit" class="btn-kryesor">{% if hapja %}💾 Ruaj ndryshimet{% else %}💾 Regjistro në Fond{% endif %}</button>{% if hapja %} <a href="{% url 'kasafortat' %}" class="btn-dytësor">Anulo</a>{% endif %}
     </form>
   </section>
   {% endif %}
@@ -59,16 +59,18 @@
     <header><div><h5>📜 Hapjet e kasafortave</h5><span class="bi-shenim">nga më e reja · procesverbali printohet dhe nënshkruhet</span></div></header>
     <div style="overflow-x:auto;">
     <table class="tabela-xhami">
-      <thead><tr><th>Nr</th><th>Data</th><th>Kasaforta</th><th>Shuma</th><th class="djathtas">≈ €</th><th>Numëruar nga</th><th></th></tr></thead>
+      <thead><tr><th>Nr</th><th>Data</th><th>Kasaforta</th><th>Fatura</th><th>Shuma</th><th class="djathtas">≈ €</th><th>Numëruar nga</th><th></th></tr></thead>
       <tbody>
         {% for h in hapjet %}
         <tr><td>{{ h.nr_tekst }}</td><td>{{ h.data|date:"d.m.Y" }}</td><td>{{ h.kasaforta.emri }}</td>
-          <td>{% for p in h.lista %}<a href="{{ p.get_absolute_url }}" title="{{ p.fatura_tekst }}"><strong>{{ p.shuma_origjinale }}</strong></a>{% if not forloop.last %} + {% endif %}{% empty %}—{% endfor %}</td>
+          <td>{% for p in h.lista %}<a href="{{ p.get_absolute_url }}">{{ p.fatura_tekst }}</a>{% if not forloop.last %}<br>{% endif %}{% empty %}—{% endfor %}</td>
+          <td><strong>{{ h.teksti }}</strong></td>
           <td class="djathtas">{{ h.eur|euro }}</td><td>{{ h.pranishem }}{% if h.shenime %}<br><small class="tekst-dytësor">{{ h.shenime }}</small>{% endif %}</td>
           <td style="white-space:nowrap;"><a class="btn-dytësor btn-sm" target="_blank" href="{% url 'procesverbali_kasafortes' h.pk %}">🖨️ Procesverbali</a>
-            {% if eshte_admin %}<form method="post" style="display:inline;" onsubmit="return confirm('Ta fshij këtë hapje? Fshihen edhe hyrjet e saj në Fond.');">{% csrf_token %}
+            {% if eshte_admin %}<a class="btn-dytësor btn-sm" href="?hapja={{ h.pk }}#forma">✏️ Ndrysho</a>
+            <form method="post" style="display:inline;" onsubmit="return confirm('Ta fshij këtë hapje? Fshihen edhe hyrjet e saj në Fond.');">{% csrf_token %}
               <input type="hidden" name="veprimi" value="fshi"><input type="hidden" name="pk" value="{{ h.pk }}"><button class="btn-ikon" title="Fshi">🗑️</button></form>{% endif %}</td></tr>
-        {% empty %}<tr><td colspan="7" style="text-align:center; padding:24px;" class="tekst-dytësor">Asnjë hapje ende.</td></tr>{% endfor %}
+        {% empty %}<tr><td colspan="8" style="text-align:center; padding:24px;" class="tekst-dytësor">Asnjë hapje ende.</td></tr>{% endfor %}
       </tbody>
     </table>
     </div>

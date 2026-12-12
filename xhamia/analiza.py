@@ -21,12 +21,13 @@ MUAJT = ['Jan', 'Shk', 'Mar', 'Pri', 'Maj', 'Qer', 'Kor', 'Gus', 'Sht', 'Tet', '
 MUAJT_PLOTE = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor',
                'Nëntor', 'Dhjetor']
 VITI_PARE = 2015
+MONEDHAT_EMRI = {'MKD': 'Denarë', 'EUR': 'Euro', 'CHF': 'Franga', 'USD': 'Dollarë'}
 
 
 def _monedha_e_pageses(p):
     if getattr(p, 'monedha_2', '') and getattr(p, 'shuma_monedhe_2', None):
         return 'EUR + den' if {p.monedha, p.monedha_2} == {'EUR', 'MKD'} else f'{p.monedha} + {p.monedha_2}'
-    return {'MKD': 'Denarë', 'EUR': 'Euro', 'CHF': 'Franga', 'USD': 'Dollarë'}.get(p.monedha, p.monedha)
+    return MONEDHAT_EMRI.get(p.monedha, p.monedha)
 
 
 def _ndarja_ne_eur(p, konfigurimi):
@@ -199,9 +200,10 @@ def faktet_fondi():
     llojet, monedhat, donatoret, hyrjet = [], [], [], []
     for p in PagesaFondi.objects.select_related('shtepia').order_by('data_pageses', 'pk'):
         emri = p.shtepia.emri_i_plote if p.shtepia_id else f'{p.emri_donatorit} {p.mbiemri_donatorit}'.strip()
-        hyrjet.append([p.data_pageses.isoformat(), round(float(p.shuma or 0), 2), _indeksi(llojet, p.lloji or '—'),
-                       1 if p.eshte_zekat else 0, _indeksi(monedhat, _monedha_e_pageses(p)),
-                       _indeksi(donatoret, emri or '—'), p.monedha, round(float(p.shuma_ne_monedhe or 0), 2)])
+        for kodi, shuma, eur in p.pjeset():   # kasaforta: një rresht për çdo monedhë
+            hyrjet.append([p.data_pageses.isoformat(), round(float(eur or 0), 2), _indeksi(llojet, p.lloji or '—'),
+                           1 if p.eshte_zekat else 0, _indeksi(monedhat, MONEDHAT_EMRI.get(kodi, kodi)),
+                           _indeksi(donatoret, emri or '—'), kodi, round(float(shuma or 0), 2)])
     llojet_dalje, daljet = [], []
     for h in Harxhimi.objects.filter(burimi='FONDI').order_by('data_pageses', 'pk'):
         daljet.append([h.data_pageses.isoformat(), round(float(h.shuma_eur or 0), 2),

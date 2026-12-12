@@ -1,5 +1,5 @@
 """
-Kasafortat e donacioneve: hapja, numërimi dhe hyrja e parave në Fond (një PagesaFondi për çdo monedhë),
+Kasafortat e donacioneve: hapja, numërimi dhe hyrja e parave në Fond (një hapje = një faturë, edhe me disa monedha),
 statistikat për çdo kasafortë dhe procesverbali A4 për nënshkrim.
 """
 from decimal import ROUND_HALF_UP, Decimal
@@ -14,29 +14,72 @@ from .models import HapjaKasafortes, Kasaforta, KonfigurimiSistemit, PagesaFondi
 from .raporti import Totali
 
 
+def _vendos_shumat(pagese, shumat):
+    """Monedha e parë te fushat kryesore, të tjerat te `monedha_te_tjera`; € dhe den = totali i faturës."""
+    konf = KonfigurimiSistemit.merr()
+    pjeset = []
+    for monedha, shuma in shumat:
+        mkd = shuma if monedha == 'MKD' else shuma * konf.kursi(monedha)
+        eur = shuma if monedha == 'EUR' else mkd / konf.kursi_eur
+        pjeset.append((monedha, shuma, mkd, eur.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)))
+    pagese.monedha, pagese.shuma_monedhe = pjeset[0][:2]
+    pagese.kursi_denar = konf.kursi_eur if pagese.monedha == 'MKD' else konf.kursi(pagese.monedha)
+    pagese.shuma_mkd = sum(p[2] for p in pjeset).quantize(Decimal('1'), rounding=ROUND_HALF_UP)
+    pagese.shuma = sum(p[3] for p in pjeset)
+    pagese.monedha_te_tjera = [{'monedha': m, 'shuma': str(s), 'eur': str(e)} for m, s, _, e in pjeset[1:]]
+
+
+def _nr_i_radhes(viti, pervec=None):
+    return (HapjaKasafortes.objects.filter(data__year=viti).exclude(pk=pervec).aggregate(m=Max('numri'))['m'] or 0) + 1
+
+
+def _ploteso(pagese, hapja, cd):
+    pagese.blloku = cd['blloku']
+    pagese.nr_fatures = cd['nr_fatures'] or f'KAS-{hapja.data:%y}-{hapja.numri:02d}'
+    pagese.emri_donatorit, pagese.data_pageses = hapja.kasaforta.emri, hapja.data
+    pagese.arsyeja = f'Hapja e kasafortës nr. {hapja.nr_tekst}'
+
+
 @transaction.atomic
 def regjistro(form, perdoruesi):
-    """Ruan hapjen dhe pagesat e fondit. Kthen hapjen."""
+    """Ruan hapjen dhe pagesën e saj në fond (një faturë). Kthen pagesën."""
     cd = form.cleaned_data
     hapja = form.save(commit=False)
-    hapja.arktar = perdoruesi
-    hapja.numri = (HapjaKasafortes.objects.filter(data__year=hapja.data.year).aggregate(m=Max('numri'))['m'] or 0) + 1
+    hapja.arktar, hapja.numri = perdoruesi, _nr_i_radhes(hapja.data.year)
     hapja.save()
-    konf = KonfigurimiSistemit.merr()
-    for i, (monedha, shuma) in enumerate(cd['shumat']):
-        kursi = konf.kursi_eur if monedha == 'MKD' else konf.kursi(monedha)
-        mkd = shuma if monedha == 'MKD' else shuma * kursi
-        eur = shuma if monedha == 'EUR' else mkd / konf.kursi_eur
-        nr = cd['numrat'][i] if cd['numrat'] else (
-            f'KAS-{hapja.data:%y}-{hapja.numri:02d}-{"DEN" if monedha == "MKD" else monedha}')
-        PagesaFondi.objects.create(
-            hapja=hapja, blloku=cd['blloku'], nr_fatures=nr, lloji=PagesaFondi.LLOJI_KASAFORTA,
-            emri_donatorit=hapja.kasaforta.emri, mbiemri_donatorit='', data_pageses=hapja.data,
-            arsyeja=f'Hapja e kasafortës nr. {hapja.nr_tekst}', shenime=hapja.shenime, arktar=perdoruesi,
-            monedha=monedha, shuma_monedhe=shuma, kursi_denar=kursi,
-            shuma_mkd=mkd.quantize(Decimal('1'), rounding=ROUND_HALF_UP),
-            shuma=eur.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP))
-    return hapja
+    pagese = PagesaFondi(hapja=hapja, lloji=PagesaFondi.LLOJI_KASAFORTA, mbiemri_donatorit='', shenime=hapja.shenime,
+                         arktar=perdoruesi)
+    _ploteso(pagese, hapja, cd)
+    _vendos_shumat(pagese, cd['shumat'])
+    pagese.save()
+    return pagese
+
+
+@transaction.atomic
+def ndrysho(form, perdoruesi):
+    """Korrigjon hapjen dhe pagesën e saj; e vjetra shënohet te Shënimet e pagesës. Pa email të ri."""
+    cd = form.cleaned_data
+    e_vjetra = HapjaKasafortes.objects.get(pk=form.instance.pk)
+    pagesat = list(e_vjetra.pagesat.order_by('pk'))
+    para = (f'{" / ".join(p.fatura_tekst for p in pagesat) or "pa faturë"}, {shuma_tekst(pagesat)}, '
+            f'{e_vjetra.kasaforta.emri}, {e_vjetra.data:%d.%m.%Y}')
+    hapja = form.save(commit=False)
+    if hapja.data.year != e_vjetra.data.year:
+        hapja.numri = _nr_i_radhes(hapja.data.year, hapja.pk)
+    hapja.save()
+    pagese = pagesat[0] if pagesat else PagesaFondi(hapja=hapja, lloji=PagesaFondi.LLOJI_KASAFORTA, mbiemri_donatorit='',
+                                                    arktar=perdoruesi)
+    for p in pagesat[1:]:
+        p.delete()
+    _ploteso(pagese, hapja, cd)
+    if len(pagesat) != 1 or pagese.shumat_sipas_monedhes() != dict(cd['shumat']):   # përndryshe mbeten kurset e atëhershme
+        _vendos_shumat(pagese, cd['shumat'])
+    if hapja.shenime and hapja.shenime != e_vjetra.shenime:
+        pagese.shenime = f'{pagese.shenime}\n{hapja.shenime}'.strip()
+    pagese.shenime = (f'{pagese.shenime}\nNdryshuar më {timezone.localdate():%d.%m.%Y} nga '
+                      f'{perdoruesi.get_full_name() or perdoruesi.username}: ishte {para}.').strip()
+    pagese.save()
+    return pagese
 
 
 def _totali(pagesat):
@@ -88,9 +131,10 @@ def procesverbali_pdf(h):
     ku = f' ({esc(h.kasaforta.vendndodhja)})' if h.kasaforta.vendndodhja else ''
     rreshtat = [['Monedha', 'Shuma', 'Me fjalë', 'Dokumenti']]
     for p in pagesat:
-        rreshtat.append(['Denarë' if p.monedha == 'MKD' else p.monedha, formato_shumen(p.shuma_ne_monedhe, p.monedha),
-                         Paragraph(esc(shuma_me_fjale(p.shuma_ne_monedhe, p.monedha)), teksti),
-                         Paragraph(esc(p.fatura_tekst), ParagraphStyle('d', parent=teksti, fontSize=9, leading=12))])
+        for monedha, shuma in p.shumat_sipas_monedhes().items():
+            rreshtat.append([{'MKD': 'Denarë', 'EUR': 'Euro', 'CHF': 'Franga', 'USD': 'Dollarë'}.get(monedha, monedha),
+                             formato_shumen(shuma, monedha), Paragraph(esc(shuma_me_fjale(shuma, monedha)), teksti),
+                             Paragraph(esc(p.fatura_tekst), ParagraphStyle('d', parent=teksti, fontSize=9, leading=12))])
     tabela = Table(rreshtat, colWidths=[2.4 * cm, 3.4 * cm, 7.8 * cm, 4.0 * cm])
     tabela.setStyle(TableStyle([
         ('FONT', (0, 0), (-1, 0), 'Helvetica-Bold', 10), ('FONT', (0, 1), (-1, -1), 'Helvetica', 11),
@@ -104,8 +148,8 @@ def procesverbali_pdf(h):
     pjeset = [
         Paragraph('KËSHILLI I XHAMISË PIROK', titulli), Paragraph(f'Procesverbal për hapjen e kasafortës nr. {h.nr_tekst}', titulli),
         Spacer(1, 16),
-        Paragraph(f'Më datën <b>{h.data:%d.%m.%Y}</b> u hap <b>{esc(h.kasaforta.emri)}</b>{ku} dhe u numëruan donacionet '
-                  'e vendosura në të nga xhemati, pa emër. U gjetën:', teksti),
+        Paragraph(f'Më datën <b>{h.data:%d.%m.%Y}</b> u bë hapja: <b>{esc(h.kasaforta.emri)}</b>{ku}. U numëruan donacionet '
+                  'e vendosura nga xhemati, pa emër. U gjetën:', teksti),
         Spacer(1, 10), tabela, Spacer(1, 10),
         Paragraph(f'Gjithsej e shprehur në euro: <b>{formato_shumen(_totali(pagesat).eur, "EUR")}</b>. '
                   'Paratë u dorëzuan në arkë dhe u regjistruan si hyrje në Fondin e Xhamisë.', teksti),

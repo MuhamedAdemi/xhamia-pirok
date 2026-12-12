@@ -37,6 +37,10 @@ def totalet_sipas_monedhes(pagesat):
         # pjesa e dytë e pagesave me dy monedha (p.sh. 150 € + 3.700 den)
         for monedha, shuma in pagesat.exclude(shuma_monedhe_2=None).values_list('monedha_2', 'shuma_monedhe_2'):
             totali[monedha] = totali.get(monedha, Decimal('0')) + shuma
+    if hasattr(pagesat.model, 'monedha_te_tjera'):   # kasaforta: disa monedha në një faturë
+        for tjerat in pagesat.filter(hapja__isnull=False).values_list('monedha_te_tjera', flat=True):
+            for t in tjerat or []:
+                totali[t['monedha']] = totali.get(t['monedha'], Decimal('0')) + Decimal(t['shuma'])
     return totali
 
 
@@ -399,8 +403,8 @@ class Kasaforta(models.Model):
 
 
 class HapjaKasafortes(models.Model):
-    """Një hapje e kasafortës: paratë u numëruan dhe hynë në Fond. Shumat ruhen VETËM te pagesat e fondit
-    (një PagesaFondi për çdo monedhë, `pagesat`), që totali të jetë gjithmonë një."""
+    """Një hapje e kasafortës: paratë u numëruan dhe hynë në Fond si NJË pagesë fondi = një faturë (`pagesat`),
+    edhe me disa monedha. Shumat ruhen vetëm te pagesa, që totali të jetë gjithmonë një."""
     kasaforta = models.ForeignKey(Kasaforta, on_delete=models.PROTECT, related_name='hapjet')
     numri = models.PositiveIntegerField(verbose_name='Nr. i hapjes në vit')
     data = models.DateField(verbose_name='Data e hapjes')
@@ -441,6 +445,9 @@ class PagesaFondi(MonedhaMixin, models.Model):
     hapja = models.ForeignKey(   # para nga kasaforta (pa donator)
         HapjaKasafortes, on_delete=models.CASCADE, null=True, blank=True, editable=False, related_name='pagesat',
     )
+    # Vetëm te kasaforta: monedhat e tjera të së njëjtës faturë [{"monedha": "EUR", "shuma": "30", "eur": "30.00"}].
+    # `shuma` (€) dhe `shuma_mkd` janë gjithmonë totali i të gjitha monedhave.
+    monedha_te_tjera = models.JSONField(default=list, blank=True, editable=False)
     emri_donatorit = models.CharField(max_length=100, verbose_name='Emri')
     mbiemri_donatorit = models.CharField(max_length=100, verbose_name='Mbiemri')
     email_donatorit = models.EmailField(blank=True, verbose_name='Email Donatorit')
@@ -473,6 +480,17 @@ class PagesaFondi(MonedhaMixin, models.Model):
         ]
         verbose_name_plural = 'Pagesat Fondit'
         ordering = ['-data_pageses']
+
+    def shumat_sipas_monedhes(self):
+        shumat = super().shumat_sipas_monedhes()
+        for t in self.monedha_te_tjera or []:
+            shumat[t['monedha']] = shumat.get(t['monedha'], Decimal('0')) + Decimal(t['shuma'])
+        return shumat
+
+    def pjeset(self):
+        """[(monedha, shuma, vlera në €)] — një për çdo monedhë të faturës."""
+        tjerat = [(t['monedha'], Decimal(t['shuma']), Decimal(t['eur'])) for t in self.monedha_te_tjera or []]
+        return [(self.monedha, self.shuma_ne_monedhe or Decimal('0'), (self.shuma or 0) - sum(t[2] for t in tjerat))] + tjerat
 
     @property
     def eshte_aktivitet(self):

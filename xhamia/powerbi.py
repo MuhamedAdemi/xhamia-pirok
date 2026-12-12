@@ -54,12 +54,12 @@ def _antaresia_vitet():
 
 def _fondi():
     yield ['pagesa_id', 'data', 'viti', 'muaji', 'blloku', 'nr_fatures', 'lloji', 'zekat', 'nr_shtepise', 'donatori',
-           'monedha', 'shuma_monedhe', 'shuma_den', 'shuma_eur']
+           'monedha', 'shuma_monedhe', 'shuma_den', 'shuma_eur', 'shuma_e_plote']
     for p in PagesaFondi.objects.select_related('shtepia').order_by('data_pageses', 'pk'):
         yield [p.pk, p.data_pageses.isoformat(), p.data_pageses.year, p.data_pageses.month, p.blloku, p.nr_fatures,
                p.lloji, 'po' if p.eshte_zekat else 'jo', p.shtepia.nr_shtepise if p.shtepia_id else '',
                f'{p.emri_donatorit} {p.mbiemri_donatorit}'.strip(), p.monedha, _n(p.shuma_monedhe), _n(p.shuma_mkd),
-               _n(p.shuma)]
+               _n(p.shuma), p.shuma_origjinale]
 
 
 def _varrezat():

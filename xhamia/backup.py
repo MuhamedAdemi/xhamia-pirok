@@ -103,12 +103,13 @@ def excel_i_plote():
                    float(p.shuma_paguar), p.arktar.get_full_name(), p.shenime])
 
     ws = _fleta(wb, 'Pagesat Fondi', ['Blloku', 'Nr. Faturës', 'Data', 'Nr. Shtëpisë', 'Lloji', 'Emri', 'Mbiemri',
-                                       'Telefoni', 'Arsyeja', 'Paguar në', 'Shuma', 'Shuma (den)', 'Shuma (€)', 'Arkëtari'])
+                                       'Telefoni', 'Arsyeja', 'Paguar në', 'Shuma', 'Shuma (den)', 'Shuma (€)', 'Arkëtari',
+                                       'Shuma e plotë'])
     for p in PagesaFondi.objects.select_related('arktar', 'shtepia').order_by('data_pageses', 'pk'):
         ws.append([p.blloku, p.nr_fatures, p.data_pageses, p.shtepia.nr_shtepise if p.shtepia else '',
                    p.get_lloji_display(), p.emri_donatorit,
                    p.mbiemri_donatorit, p.nr_telefoni, p.arsyeja, p.monedha, float(p.shuma_ne_monedhe or 0),
-                   float(p.shuma_mkd or 0), float(p.shuma), p.arktar.get_full_name()])
+                   float(p.shuma_mkd or 0), float(p.shuma), p.arktar.get_full_name(), p.shuma_origjinale])
 
     ws = _fleta(wb, 'Harxhimet', ['Blloku', 'Nr. Faturës', 'Data', 'Lloji', 'Buxheti', 'Përshkrimi', 'Shuma (€)',
                                    'Shuma (den)', 'Regjistruar nga'])

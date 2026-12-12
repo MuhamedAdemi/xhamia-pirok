@@ -1455,6 +1455,8 @@ def ndrysho_pagese_fondi(request, pk):
         messages.error(request, 'Vetëm administratori mund ta ndryshojë një donacion.')
         return redirect('detaje_pagesa_fondi', pk=pk)
     pagese = get_object_or_404(PagesaFondi, pk=pk)
+    if pagese.hapja_id:   # para nga kasaforta (disa monedha në një faturë): korrigjohet te Kasafortat
+        return redirect(f"{reverse('kasafortat')}?hapja={pagese.hapja_id}#forma")
     para = f'{pagese.fatura_tekst}, {pagese.shuma_origjinale}, {pagese.data_pageses:%d.%m.%Y}'
     form = PagesaFondiForm.per_ndryshim(pagese, request.POST or None)
     if request.method == 'POST' and form.is_valid():
@@ -2392,7 +2394,7 @@ def fshi_pagese_fondi(request, pk):
     return _fshirje_3hap(
         request,
         çelësi=f'fond_{pk}',
-        fshi_fn=lambda: pagese.delete(),
+        fshi_fn=lambda: pagese.hapja.delete() if pagese.hapja_id else pagese.delete(),
         redirect_sukses=reverse('lista_pagesa_fondi'),
         info={
             'lloji':     'Donacion Fondi',
